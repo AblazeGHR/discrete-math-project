@@ -3,7 +3,7 @@
 from collections import Counter
 from fractions import Fraction
 from functools import cache
-from itertools import product
+from itertools import combinations, product
 from math import comb
 from typing import NamedTuple
 
@@ -104,6 +104,48 @@ def feasibility_test(slack):
     return feasible
 
 
+def check_coloring(prefixes, feasible_groups):
+    """Recover minimal conflicts and verify the ten groups in the hand proof."""
+    names = ["".join(map(str, p)) for p in prefixes]
+    feasible = {
+        frozenset(p for i, p in enumerate(names) if mask & (1 << i))
+        for mask in feasible_groups
+    }
+    vertices = frozenset(names)
+    edges = set()
+    for size in range(1, len(names) + 1):
+        for group in combinations(names, size):
+            edge = frozenset(group)
+            if edge not in feasible and all(edge - {v} in feasible for v in edge):
+                edges.add(edge)
+    assert Counter(map(len, edges)) == {3: 48, 4: 1}
+
+    a = "111"
+    b = ["0111", "1011", "1101"]
+    c = {(0, 1): "00111", (0, 2): "01011", (1, 2): "10011"}
+    four = frozenset([a, *c.values()])
+    proof = {four}
+    for (i, j), cij in c.items():
+        k = 3 - i - j  # The remaining index among 0, 1, 2.
+        proof.add(frozenset([a, b[i], b[j]]))
+        proof.add(frozenset([a, b[k], cij]))
+        proof.add(frozenset([b[i], b[j], cij]))
+    assert len(proof) == 10 and proof <= edges
+
+    def splits(points, constraints):
+        # Fix A on the red side to remove the red/blue symmetry.
+        others = sorted(points - {a})
+        for colors in product((False, True), repeat=len(others)):
+            red = {a} | {v for v, chosen in zip(others, colors) if chosen}
+            if all(red & edge and edge - red for edge in constraints):
+                yield red
+
+    seven = frozenset().union(*proof)
+    assert len(seven) == 7 and not list(splits(seven, proof))
+    assert list(splits(vertices, edges - {four})) == [four]
+    assert not list(splits(vertices, edges))
+
+
 def main():
     if not __debug__:
         raise SystemExit("Run without -O or -OO so that the verification checks execute.")
@@ -128,6 +170,8 @@ def main():
         for counts in recovery_counts
     ]
     assert mean_reads == [Fraction(87, 16), Fraction(27, 8), Fraction(27, 16)]
+    reference_mean = Fraction(baseline_total, len(rows))
+    assert [m / reference_mean for m in mean_reads] == [Fraction(29, 9), 2, 1]
     unread = tuple(range(7))
 
     at_three = feasibility_test(3)
@@ -159,6 +203,7 @@ def main():
         for mask in range(0, full + 1, 2)
     )
     assert valid_splits == 0
+    check_coloring(prefixes, feasible_groups)
     triple_prefixes = {(0, 0, 1, 1, 1), (0, 1, 0, 1, 1), (0, 1, 1, 1)}
     triple_rows = tuple(case for case in rows if case.prefix in triple_prefixes)
     assert not at_one(triple_rows, unread)
@@ -173,7 +218,9 @@ def main():
     print(f"One bit and slack 1: {len(feasible_groups)} feasible groups,"
           f" {valid_splits} of 512 feasible splits")
     print("Minimum slack for 0, 1, and 2 bits: 4, 2, 0")
-    print(f"Three-way conflict with all pairs feasible: {infeasible_replies}")
+    print("Minimal conflicts: 48 triples and 1 quadruple")
+    print("Splits satisfying all triples: 1. Splits satisfying all edges: 0.")
+    print("Seven-prefix proof: all 10 conflicts verified, no two-coloring")
     print("Mean reads for the three constructions: " + ", ".join(map(str, mean_reads)))
 
 

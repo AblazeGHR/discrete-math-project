@@ -52,7 +52,7 @@ How Much State Must\\[2pt]Survive a Restart?\par}
 {\sffamily\bfseries Haorong Guo\par}
 \vspace{10pt}
 
-\panel{\textbf{Abstract.} A scanner stops when one of two labels appears \(t\) times. After a restart, it remembers the winner and must decide whether that label appears at least \(h>t\) times. How many extra bits let it match the cost of resuming the scan on \emph{each} input? For \(n\ge h+t-1\), I prove that \(\lceil\log_2 t\rceil\) bits are necessary and sufficient. For seven cards with thresholds 3 and 4, the minimum extra reads fall from four to two to zero as storage grows from zero to two bits. A three-prefix example explains why pairwise compatibility alone cannot predict this trade-off.}
+\panel{\textbf{Abstract.} A scanner stops when one of two labels appears \(t\) times. After a restart, it remembers the winner and must decide whether that label appears at least \(h>t\) times. How many extra bits let it match the cost of resuming the scan on \emph{each} input? For \(n\ge h+t-1\), I prove that \(\lceil\log_2 t\rceil\) bits are necessary and sufficient. For seven cards with thresholds 3 and 4, the minimum extra reads fall from four to two to zero as storage grows from zero to two bits. A coloring argument on seven prefixes proves the one-bit lower bound by hand, even though every pair can share a message at one extra read.}
 
 \topic{A question about lost information}
 
@@ -81,12 +81,10 @@ One extra bit offers only two messages. By the pigeonhole principle two rows wou
 
 \medskip
 {\small\color{muted}\textbf{Research background and contributions.}
-This question grew out of my research on the \emph{Theory of Knowledge Computation} (TKC). My earlier unpublished work introduced the model, the zero-slack bound and the seven-card trade-off, including the recursive feasibility test. For this course project I study which prefixes can share a message using graph and hypergraph coloring, give a direct proof of a three-way conflict, and use counting and probability to calculate average read costs. All definitions, proofs and the code needed to reproduce the finite lower bounds appear below.\par}
+This question grew out of my research on the \emph{Theory of Knowledge Computation} (TKC). My earlier unpublished work introduced the model, the zero-slack bound and the seven-card trade-off, including the recursive feasibility test. For this course project I study which prefixes can share a message using graph and hypergraph coloring, prove the one-bit lower bound by coloring seven prefixes, and use counting and probability to calculate average read costs. All definitions, proofs and the code needed to reproduce the finite lower bounds appear below.\par}
 
 \newpage
 \topic{The restart model}
-
-Write \(p(x)\) for the scanned prefix, including its final card. A checkpoint is the information saved from that prefix. We count the number of bits needed in addition to the winner. Both the encoding rule and the verification rule are deterministic and known in advance.
 
 The input is a fixed binary row \(x=(x_1,\ldots,x_n)\). Positions use the same numbering before and after the restart. The public parameters are the length \(n\), the initial threshold \(t\), and the verification threshold \(h\). Use integer parameters with
 \[
@@ -103,6 +101,8 @@ Restart & Forget the prefix and stop position. Keep \(a\) and the auxiliary mess
 Verification & Decide whether \(a\) occurs at least \(h\) times in the full row. Any original position may be read, including a position in the first prefix. Each read costs one. The next position can depend on all replies so far. \\
 \bottomrule
 \end{tabularx}
+
+Let \(p(x)\) be the prefix up to and including the stopping card. The saved \emph{checkpoint} is the pair \((a,f(p(x)))\), where \(f\) maps legal prefixes to \(\{0,1\}^b\). Rows with the same prefix therefore start verification with identical information. Both the encoder and the verifier are deterministic.
 
 For a given input, let \(d\) be the stop position and \(B_h(x)\) the number of additional reads made by a reference scanner that keeps its position and both counts. The reference scanner resumes at \(d+1\). It answers \yes{} when the count of \(a\) reaches \(h\), and \no{} when the opposite label has appeared \(n-h+1\) times, because then only \(h-1\) positions at most can support \(a\). At the end of the row one of the two decisions is forced.
 
@@ -140,7 +140,7 @@ For any position in \(I_j\), flip its 1 to 0. The first prefix and saved message
 \textbf{3. Count distinct messages.}
 If two witness rows shared a message, their \(r\) identical replies would produce the same addresses in the same order. The required sets \(I_j\) have different last positions \(h+j\). The two rows cannot share a message. Thus there must be at least \(t\) messages. Since \(b\) bits encode \(2^b\) possibilities, \(2^b\ge t\) and \(b\ge\lceil\log_2 t\rceil\). The construction in Section 2 attains the bound.\hfill\(\square\)
 
-\textbf{Example with overlapping intervals.} Take \(t=3,h=5,n=7\), so \(r=2\). The required sets are \(\{4,5\}\), \(\{5,6\}\) and \(\{6,7\}\). A first read at 5 is necessary for both of the first two witnesses, but both return 1. With no information to distinguish them, the verifier cannot choose between 4 and 6 for its last read. The proof only needs the sets to be distinct.
+\textbf{Example with overlapping intervals.} Take \(t=3,h=5,n=7\), so \(r=2\). The required sets are \(\{4,5\}\), \(\{5,6\}\) and \(\{6,7\}\). Suppose the first two witnesses share a message. Their common first read must lie in the intersection of their required sets, so it must be at 5. Both return 1. The tree must now make the same second read, yet one row needs 4 and the other needs 6. The proof only needs the sets to be distinct.
 
 \textbf{Where the assumptions enter.} The lower bound uses both the fact that the message sees only the early prefix and the exact per-input budget. Publicly supplying \(d\) makes auxiliary storage unnecessary, since the verifier can infer \(j=d-t\). If \(h\le t\), the first scan has already established a \yes{} answer. The next section keeps the restart model and changes the read budget.
 
@@ -180,7 +180,7 @@ For example, the prefix \texttt{1101} is in A. Position 2 returns 1, so the veri
 
 \textbf{Why use the prefix?} A code based solely on the stop would assign all prefixes of the same length to the same group. Our code also uses the order of the cards. For instance, \texttt{00111} and \texttt{01011} both stop at 5 but receive different codes. This lets the verifier choose which card to inspect first.
 
-These algorithms give upper bounds. To prove the table is exact, we must also rule out a verifier that answers directly without first discovering \(d\). The next section checks all deterministic decision trees, including direct verifiers.
+These algorithms give upper bounds. To prove the table is exact, we must also rule out a verifier that answers directly without first discovering \(d\). Section 5 tests all possible first reads recursively. Section 6 proves the one-bit lower bound independently by coloring prefixes.
 
 \newpage
 \topic{Lower bounds by exhaustive search}
@@ -244,7 +244,7 @@ For \(P,Q\), the stop is already known. For \(P,R\), card 2 reveals the stop. Fo
 
 \textbf{A direct proof.} Follow the tree on the Yes row \texttt{0111100}. Its budget is two reads, since the reference finds the fourth 1 immediately. The first No row differs from it only at position 2. The second differs only at position 3. Correctness forces the tree to inspect both positions on the Yes row. Now change its fifth card to 0. This gives \texttt{0111000}, another completion of \(R\), with answer No. The two reads at positions 2 and 3 give exactly the same replies. The tree would still answer Yes, a contradiction. This proof also covers a tree that tries to answer without recovering the stop.
 
-\textbf{Coloring the hypergraph.} A hypergraph permits edges with more than two vertices. Use the minimal infeasible groups as edges, including \(\{P,Q,R\}\). A feasible group stays feasible when prefixes are removed, since the same tree still works. Conversely every infeasible group contains a minimal one by repeated deletion. Thus a color class admits a tree exactly when it contains no entire edge. With \(\chi\) the fewest colors avoiding a monochromatic edge, the bit cost is \(\lceil\log_2\chi\rceil\). Section 5 rules out two colors at slack 1, and coloring by stop gives three. The triple alone rules out just one color.
+\textbf{Coloring the hypergraph.} A hypergraph permits edges with more than two vertices. Use the minimal infeasible groups as edges, including \(\{P,Q,R\}\). A feasible group stays feasible when prefixes are removed, since the same tree still works. Conversely every infeasible group contains a minimal one by repeated deletion. Thus a color class admits a tree exactly when it contains no entire edge. With \(\chi\) the fewest colors avoiding a monochromatic edge, the bit cost is \(\lceil\log_2\chi\rceil\). Section 5 rules out two colors at slack 1, and coloring by stop gives three. We can prove the need for three colors directly.
 
 \begin{center}
 \begin{tikzpicture}[prefix card/.style={draw=accent, fill=white, rounded corners=2pt,
@@ -266,9 +266,51 @@ For \(P,Q\), the stop is already known. For \(P,R\), card 2 reveals the stop. Fo
 \end{center}
 
 \newpage
+{\Large\sffamily\bfseries\color{accent}Why two colors cannot work\par}
+
+The following proof needs only seven of the ten prefixes and no search. Suppose one extra read is allowed. Name the prefixes by the positions of the zeros among their first three cards. The letters here name individual prefixes.
+
+\begin{center}
+\begin{tabular}{@{}clll@{}}
+\toprule
+Stop & \multicolumn{3}{l}{Prefixes used in the proof}\\
+\midrule
+3 & \(A=\texttt{111}\) & & \\
+4 & \(B_1=\texttt{0111}\) & \(B_2=\texttt{1011}\) & \(B_3=\texttt{1101}\)\\
+5 & \(C_{12}=\texttt{00111}\) & \(C_{13}=\texttt{01011}\) & \(C_{23}=\texttt{10011}\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For each prefix \(X\), let \(X^-\) fill the remaining cards with zeros. Let \(X^+\) put a 1 immediately after the prefix and zeros thereafter. For example, \(B_1^+=\texttt{0111100}\). Each \(X^+\) has a two-read budget. If two rows share a message and have opposite answers, the path on either row must inspect a position where they differ.
+
+\textbf{Four kinds of forbidden groups.} Let \(i,j,k\) be distinct elements of \(\{1,2,3\}\), with \(C_{ij}=C_{ji}\). Suppose in turn that each group below shares one message.
+
+\textbf{1.\enspace \(\{A,B_i,B_j\}\).}
+The Yes row \(A^+=\texttt{1111000}\) differs from \(A^-,B_i^-,B_j^-\) at just one position each, respectively \(4,i,j\). It would need three reads.
+
+\textbf{2.\enspace \(\{A,B_i,C_{jk}\}\).}
+On \(A^+\), comparisons with \(A^-\) and \(B_i^-\) force reads at \(4\) and \(i\). But \(C_{jk}^-\) also has a 1 at both positions. The tree would accept this No row.
+
+\textbf{3.\enspace \(\{B_i,B_j,C_{ij}\}\).}
+On \(B_i^+\), comparisons with \(B_i^-\) and \(C_{ij}^-\) force reads at \(5,j\). On \(B_j^+\) the required positions are \(5,i\). The only common first choice is 5. Both replies are 1, so the tree must make the same second choice, which is impossible.
+
+For example, \(B_1^+=\texttt{0111100}\) needs cards 5 and 2, while \(B_2^+=\texttt{1011100}\) needs 5 and 1. Both rows give the same answer to the only possible first query.
+
+\textbf{4.\enspace \(\{A,C_{12},C_{13},C_{23}\}\).}
+Take the Yes row \texttt{1111100} with prefix \(A\) and budget two. Its differences from the three No rows \(C_{ij}^-\) are the sets \(\{1,2\},\{1,3\},\{2,3\}\). Hitting all three sets requires two reads among the first three cards. Then \(A^-=\texttt{1110000}\) gives identical replies.
+
+\panel{\textbf{The coloring argument.} Color \(A\) red. If some \(B_i\) is red, group 1 forces both remaining \(B_j,B_k\) to be blue. Group 2 forces \(C_{jk}\) blue too, violating group 3.
+
+If every \(B_i\) is blue, group 3 forces every \(C_{ij}\) red, violating group 4. Thus two colors fail. Coloring by the three stop positions works, so \(\chi=3\). One bit cannot achieve slack 1, and the one-bit strategy in Section 4 achieves slack 2.}
+
+\medskip
+\textbf{What the full search adds.} The ten vertices have 48 minimal conflicts of size three and just one of size four. Even all 48 triples together permit one split, up to exchanging colors. It puts \(A,C_{12},C_{13},C_{23}\) on one side and the other six prefixes on the other. The unique four-vertex edge eliminates exactly that split. Appendix A.2 checks these counts independently of the proof.
+
+\newpage
 \topic{Counting prefixes and averaging reads}
 
-Fix the winning label to 1 and suppose the stop is at \(d=t+j\). The final card of the prefix must be 1. Among the preceding \(t+j-1\) positions, choose the \(j\) positions occupied by zeros. This gives \(A_{t,j}=\binom{t+j-1}{j}\) legal prefixes for \(0\le j<t\). Each prefix extends to \(2^{n-t-j}\) rows. Thus the seven-card stop counts are \(1\cdot16\), \(3\cdot8\), and \(6\cdot4\), giving the 64 rows used in the exact search.
+Fix the winning label to 1 and suppose the stop is at \(d=t+j\). The final card of the prefix must be 1. Among the preceding \(t+j-1\) positions, choose the \(j\) positions occupied by zeros. This gives \(A_{t,j}=\binom{t+j-1}{j}\) legal prefixes for \(0\le j<t\). Each prefix extends to \(2^{n-t-j}\) rows. For \(j=0,1,2\) the seven-card counts are respectively \(1\cdot16,\ 3\cdot8,\ 6\cdot4\), totaling 64.
 
 \textbf{Recurrence and generating function.} View a prefix as \(t\) ones with a gap for zeros before each one. There are no zeros after the last one within the prefix. The same arrangement count \(A_{t,j}\) can be defined for all \(j\ge0\). For \(t\ge2\) and \(j\ge1\), split by whether the last gap is empty. If it is empty, remove that gap. If it is nonempty, remove one zero from it. The resulting recurrence and its boundary values are
 \[
@@ -280,7 +322,7 @@ One gap contributes \(1+z+z^2+\cdots\), marking each zero with one power of \(z\
 \]
 counts arrangements with \(j\) zeros. Keep only \(0\le j<t\) for legal prefixes, since otherwise 0 reaches the first threshold before the final 1. For \(t=3\), the resulting prefix polynomial is \(1+3z+6z^2\).
 
-\textbf{How many reads does a typical row take?} Suppose the original cards are independent and fair. For each of the 64 normalized rows, there are exactly two original rows, one for each winning label, so the normalized rows are equally likely. For \(h=t+1\), conditional on the stop \(d\), the unread suffix consists of \(m=n-d\) independent fair bits. The \(k\)-th suffix read occurs exactly when the first \(k-1\) suffix bits are all 0, an event of probability \(2^{-(k-1)}\). Adding the probabilities that each read occurs gives
+\textbf{How many reads does a typical row take?} For independent fair cards each normalized row has two equally likely originals. The stop depends only on the prefix, so the \(m=n-d\) remaining cards are still independent and fair. When \(h=t+1\), one more 1 suffices. A No answer requires another \((n-h+1)-j=n-t-j=m\) zeros, so it can occur only at the end. Read \(k\) occurs exactly when the first \(k-1\) suffix cards are zeros. Summing these probabilities gives
 \[
 \mathbb{E}[B_h\mid d]=\sum_{k=1}^{m}2^{-(k-1)}=2(1-2^{-m}).
 \]
@@ -296,15 +338,26 @@ Mean suffix reads at this stop & \(15/8\) & \(7/4\) & \(3/2\) \\
 \end{tabular}
 \end{center}
 
-The weighted mean is \(27/16\) suffix reads. The zero-bit construction reads 3 cards to recover \(d\) on 16 rows and 4 on the other 48. The one-bit decoder finishes recovery in one read on three prefixes in A (card 2 is 0) and two in B (card 3 is 0). All five stop at 5, giving \(5\cdot 2^2=20\) rows. The other 44 require two reads. Adding the suffix mean gives \(87/16,\ 27/8,\ 27/16\) total reads for the zero-, one-, and two-bit constructions, respectively. These are averages of the stated strategies. The guarantees in Section 4 apply separately to every row, including the least favorable ones.
+The weighted mean is \(27/16\) suffix reads. With zero bits, recovery takes 3 reads on 16 rows and 4 on the other 48. With one bit, recovery takes one read for three prefixes in group A (card 2 is 0) and two prefixes in group B (card 3 is 0). Each stops at 5, giving \(5\cdot 2^2=20\) rows. The other 44 take two reads. Adding recovery to the common suffix cost gives
 
-\panel{\textbf{Conclusion.} On seven cards the first saved bit cuts the worst extra cost in half. A second bit removes it entirely. At one extra read, the conflict graph loses every edge, yet the memory requirement stays at two bits. The hypergraph explains how these facts coexist. Whether the three strategies also minimize the \emph{mean} cost under their respective deadlines remains open in this analysis.}
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Auxiliary bits & 0 & 1 & 2\\
+\midrule
+Mean reads after restart & \(87/16\) & \(27/8\) & \(27/16\)\\
+Ratio to the reference mean & \(29/9\approx 3.22\) & \(2\) & \(1\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\panel{\textbf{Conclusion.} The first bit halves the worst extra cost from four reads to two. The one-bit strategy still takes twice as many reads on average as the reference. Two bits match the reference on every row. The worst-case bounds are optimal. Whether these strategies minimize the mean under the same deadlines is a separate question.}
 
 \newpage
 \appendix
 \topic{Executable proof of the finite lower bounds}
 
-Combine the two listings in one file and run it with Python 3.10+ and assertions enabled. The full script also checks all three constructions and their means.\\ \href{https://github.com/AblazeGHR/discrete-math-project}{\texttt{github.com/AblazeGHR/discrete-math-project}}.
+Combine the two listings in one file and run it with Python 3.10+ and assertions enabled. The full script also checks the constructions, means and seven-prefix proof.\\ \href{https://github.com/AblazeGHR/discrete-math-project}{\texttt{github.com/AblazeGHR/discrete-math-project}}.
 
 \textbf{A.1\quad Generate the rows and test one message.}
 Python indices start at 0. When the third 1 is at card \(d\), the suffix starts at index \(d\). Each slack value has its own cache.
@@ -366,7 +419,7 @@ Here \texttt{all} checks both replies to a given query. The loop implements the 
 \newpage
 {\Large\sffamily\bfseries\color{accent}A.2\quad Test every prefix partition\par}
 
-Each of the ten bits of a mask selects one prefix. The expression \texttt{full \string^ mask} selects its complement. Iterating over even masks fixes the lowest bit at zero and counts each unordered split once. This loop includes the empty group.
+Bit \(i\) selects prefix \(i\). The complement is \texttt{full \string^ mask}. Fixing bit 0 counts each split once. A group is a minimal edge if it fails but every single deletion succeeds.
 
 \begingroup\fontsize{9.5}{10.7}\selectfont
 \begin{verbatim}
@@ -376,8 +429,7 @@ def main():
     assert len(rows) == 64 and len(prefixes) == 10
     unread = tuple(range(7))
 
-    at_three = feasibility_test(3)
-    assert not at_three(rows, unread)
+    assert not feasibility_test(3)(rows, unread)
     prefix_index = {prefix: i for i, prefix in enumerate(prefixes)}
     at_one = feasibility_test(1)
     full = (1 << len(prefixes)) - 1
@@ -395,19 +447,28 @@ def main():
         for mask in range(0, full + 1, 2)
     )
     assert valid_splits == 0
-
+    edges = [m for m in range(full + 1) if m not in feasible_groups
+             and all((m ^ (1 << i)) in feasible_groups
+                     for i in range(10) if m & (1 << i))]
+    triples = [e for e in edges if e.bit_count() == 3]
+    four = sum(1 << prefix_index[tuple(map(int, p))]
+               for p in ("111", "00111", "01011", "10011"))
+    assert len(edges) == 49 and len(triples) == 48 and four in edges
+    splits = [m for m in range(full + 1) if m & 1
+              and all(0 < (m & e) < e for e in triples)]
+    assert splits == [four]
     print(len(feasible_groups), valid_splits)
 
 main()
 \end{verbatim}
 \endgroup
 
-The output is \texttt{196 0}. The earlier assertion at slack 3 rules out zero bits. Together with the constructions in Section 4, these tests certify the two positive minima. The zero-slack theorem covers the two-bit case independently.
+The output \texttt{196 0} counts feasible groups and feasible splits. The last assertion checks the unique split that survives the triples, as described in Section 6.
 
 \medskip
 {\large\sffamily\bfseries Related work and references\par}
 
-Nisan, Rudich and Saks [1] allow preliminary binary questions about an entire input tuple to select decision trees. Here a message chooses a tree using only the stopping prefix. This restriction keeps the flip argument in Section 3 valid. Grossman, Komargodski and Naor [2] compare query costs on the same input against an algorithm given a certificate. Our comparison uses the fixed continuation scan in Section 2. Both perspectives help distinguish the information available at restart from the cost of obtaining more information.
+Nisan, Rudich and Saks [1] allow help bits about a whole input tuple to select trees. Here the message sees only the prefix. Grossman, Komargodski and Naor [2] compare costs on the same input against a certificate-assisted algorithm. Here the benchmark is the fixed scan in Section 2.
 
 \small
 \begin{description}
