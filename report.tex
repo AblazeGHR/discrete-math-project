@@ -18,6 +18,7 @@
 \definecolor{papergray}{HTML}{EFF2F6}
 \hypersetup{colorlinks=true,allcolors=accent,
   pdftitle={How Much State Must Survive a Restart?},
+  pdfauthor={Haorong Guo},
   pdfsubject={CS201 Discrete Mathematics course report on threshold verification},
   bookmarksnumbered=true}
 \pagestyle{fancy}
@@ -48,6 +49,7 @@
 How Much State Must\\[2pt]Survive a Restart?\par}
 \vspace{4pt}
 {\large\sffamily\color{accent}A discrete analysis of memory and read costs in threshold verification\par}
+{\sffamily\bfseries Haorong Guo\par}
 \vspace{10pt}
 
 \panel{\textbf{Abstract.} A scanner stops when one of two labels appears \(t\) times. After a restart, it remembers the winner and must decide whether that label appears at least \(h>t\) times. How many extra bits let it match the cost of resuming the scan on \emph{each} input? For \(n\ge h+t-1\), I prove that \(\lceil\log_2 t\rceil\) bits are necessary and sufficient. For seven cards with thresholds 3 and 4, the minimum extra reads fall from four to two to zero as storage grows from zero to two bits. A three-prefix example explains why pairwise compatibility alone cannot predict this trade-off.}
