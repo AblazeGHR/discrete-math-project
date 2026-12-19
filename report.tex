@@ -86,7 +86,9 @@ One extra bit offers only two messages. By the pigeonhole principle two rows wou
 {\small\color{muted}\textbf{Research background and contributions.}
 This question grew out of my research on the \emph{Theory of Knowledge Computation} (TKC). My earlier unpublished work introduced the model, the zero-slack bound and the seven-card trade-off, including the recursive feasibility test. Here I use coloring and hitting sets to study which prefixes can share a message, prove the gap between stop and prefix codes, and compare the optimal means for answering and recovering the stop. All definitions and proofs are included.\par}
 
-{\small\textbf{Reading guide.} Sections 2--4 explain the budget and the one-bit strategy. Section~\ref{sec:5} uses coloring to prove optimality. Section~\ref{sec:6} compares longer rows. Section~\ref{sec:7} asks when we can skip recovery. The appendices give the general proofs and executable checks.\par}
+{\small
+\textbf{Interactive demo.} Open \texttt{demo.html} in a browser. On the default row \texttt{1101010}, press \textbf{Play}, then switch from \emph{Direct answer} to \emph{Recover stop} and replay. Which cards does each rule read? For a copy, select \emph{Download raw file} on \href{https://github.com/AblazeGHR/discrete-math-project/blob/main/demo.html}{\underline{the GitHub demo page}}.\par
+\textbf{Quick reading route.} \hyperref[sec:1.1]{\S1.1 Results} \(\to\) \hyperref[sec:4]{\S4 The parity bit} \(\to\) \hyperref[sec:6]{\S6 Longer rows} \(\to\) \hyperref[sec:7]{\S7 Direct verification}. For the proof that one bit needs two extra reads, see \hyperref[sec:5]{\S5 on coloring}.\par}
 
 \newpage
 
@@ -332,7 +334,7 @@ For \(P,Q\), the stop is already known. For \(P,R\), card 2 reveals the stop. Fo
 
 \parttitle{Why two colors cannot work}\label{sec:5.2}
 
-Seven prefixes suffice for a proof by hand. Suppose one extra read is allowed. Name the prefixes by the positions of the zeros among their first three cards. The letters here name individual prefixes.
+At slack 1, seven prefixes suffice for a hand proof. Subscripts mark zeros in cards 1--3.
 
 \begin{center}
 \begin{tabular}{@{}clll@{}}
@@ -359,17 +361,38 @@ On \(A^+\), comparisons with \(A^-\) and \(B_i^-\) force reads at \(4\) and \(i\
 \textbf{3.\enspace \(\{B_i,B_j,C_{ij}\}\).}
 On \(B_i^+\), comparisons with \(B_i^-\) and \(C_{ij}^-\) force reads at \(5,j\). On \(B_j^+\) the required positions are \(5,i\). The only common first choice is 5. Both replies are 1, so the tree must make the same second choice, which is impossible.
 
-For example, \(B_1^+=\texttt{0111100}\) needs cards 5 and 2, while \(B_2^+=\texttt{1011100}\) needs 5 and 1. Both rows give the same answer to the only possible first query.
+For instance, \(B_1^+=\texttt{0111100}\) needs 5 and 2, while \(B_2^+=\texttt{1011100}\) needs 5 and 1.
 
 \textbf{4.\enspace \(\{A,C_{12},C_{13},C_{23}\}\).}
 Take the Yes row \texttt{1111100} with prefix \(A\) and budget two. Its differences from the three No rows \(C_{ij}^-\) are the sets \(\{1,2\},\{1,3\},\{2,3\}\). Hitting all three sets requires two reads among the first three cards. Then \(A^-=\texttt{1110000}\) gives identical replies.
 
-\panel{\textbf{The coloring argument.} Color \(A\) red. If some \(B_i\) is red, group 1 forces both remaining \(B_j,B_k\) to be blue. Group 2 forces \(C_{jk}\) blue too, violating group 3.
+\textbf{Try two colors.} Call the color of \(A\) red. A forbidden group cannot be all red or all blue. The two branches below exhaust the possibilities.
+\par\smallskip
+\begingroup
+\definecolor{caseRed}{HTML}{9D3340}
+\definecolor{caseBlue}{HTML}{1C5288}
+\centering
+\begin{tikzpicture}[font=\small,>=stealth,
+  branch/.style={draw=muted!40,rounded corners=3pt,inner sep=5pt,align=center,
+    text width=6.95cm},arr/.style={->,draw=muted,thick}]
+\node[font=\small\sffamily\bfseries] (root) at (0,0) {Does any \(B_i\) share the red color of \(A\)?};
+\node[branch,fill=caseBlue!5] (l) at (-3.92,-1.64)
+  {\textcolor{caseRed}{\textbf{Yes.} Some \(B_i\) is red.}\\
+   Group 1 forces \(B_j,B_k\) blue.\\
+   Group 2 forces \(C_{jk}\) blue.\\
+   \textcolor{caseBlue}{\textbf{Group 3 is all blue.}}};
+\node[branch,fill=caseRed!5] (r) at (3.92,-1.64)
+  {\textcolor{caseBlue}{\textbf{No.} All three \(B_i\) are blue.}\\
+   Each pair \(B_i,B_j\) forces \(C_{ij}\) red\\
+   by group 3. All three now match \(A\).\\
+   \textcolor{caseRed}{\textbf{Group 4 is all red.}}};
+\draw[arr] (root.south) -- ++(0,-.20) -| (l.north);
+\draw[arr] (root.south) -- ++(0,-.20) -| (r.north);
+\end{tikzpicture}\par
+\endgroup
+Both branches fail. Coloring by stop works, so \(\chi=3\). One bit needs at least two extra reads, and Section~\ref{sec:4} attains that bound.
 
-If every \(B_i\) is blue, group 3 forces every \(C_{ij}\) red, violating group 4. Thus two colors fail. Coloring by the three stop positions works, so \(\chi=3\). One bit cannot achieve slack 1, and the one-bit strategy in Section~\ref{sec:4} achieves slack 2.}
-
-\medskip
-\textbf{What the full search adds.} The ten vertices have 48 minimal conflicts of size three and just one of size four. Even all 48 triples together permit one split, up to exchanging colors. It puts \(A,C_{12},C_{13},C_{23}\) on one side and the other six prefixes on the other. The unique four-vertex edge eliminates exactly that split. \hyperlink{list2}{Appendix E.2} checks these counts independently of the proof.
+\textbf{What the full search adds.} On all ten prefixes, the 48 minimal triples leave one split up to swapping colors. It separates \(A,C_{12},C_{13},C_{23}\) from the other six. The unique minimal four-way conflict rules out exactly that split. \hyperlink{list2}{Appendix E.2} verifies the counts.
 
 \newpage
 
@@ -473,7 +496,7 @@ The three left cards and both right cards are therefore necessary. The reference
 \]
 Substitute \(M=t-1\) in the stop formula for the first equality. The construction below and the lower bound in Appendix~\ref{sec:C.1} prove the second.}
 
-\textbf{An example with four messages.} Take \(t=5\). The possible stops are \(5,6,7,8,9\). Use 5 through 8 as names for the four two-bit strings. Each names a small test. If all tested cards are 1, return the named stop. Otherwise return 9.
+\textbf{Four messages for five stops.} Take \(t=5\). Name the four two-bit strings 5 through 8. Each names a test. All ones give the named stop. Any zero gives stop 9.
 
 \begin{center}
 \begin{tabular}{@{}cccc@{}}
@@ -488,7 +511,7 @@ Message & Cards to check & All 1 & Any 0\\
 \end{tabular}
 \end{center}
 
-For the prefix \texttt{11111}, send 5. Both checks succeed. For \texttt{111100001}, the fifth 1 arrives at card 9. We can send 5 again, since card 5 is now 0. The row itself tells the verifier which of the two stops the message represents.
+Send 5 for both \texttt{11111} and \texttt{111100001}. In the first prefix both tests pass. In the second, card 5 is zero, so the verifier infers stop 9.
 
 \textbf{Why some test always works.} For general \(t\), reserve the last stop \(D=2t-1\) as the answer whenever a test finds a zero. Give the other \(t-1\) stops the tests
 \[
@@ -500,9 +523,21 @@ If \(d=D\), the first \(D-1\) cards contain exactly \(t-1\) ones. The tests cove
 
 In either case the verifier recovers \(d\) in at most two reads and then spends exactly \(B_h(x)\) reads on the reference scan. This proves \(S_{\rm pre}(t-1)\le2\).
 
-\textbf{Why must we sometimes spend both reads?} Think of prefixes as layers by stop. With only one spare read, a tree that serves two layers must use one fixed card to tell them apart on a carefully chosen set of inputs. That card cannot separate three layers. Within each layer after the first, it can take either value, so one shared message cannot cover the layer. Appendix~\ref{sec:C.1} turns these observations into a count forcing at least \(t\) messages.
+\textbf{Why can one spare read fail?} Return to the seven prefixes of Section~\ref{sec:5.2}. Group them by stop into three \emph{layers}. Suppose a message covers \texttt{111} and \texttt{0111}. Card 1 separates them. Can we add \texttt{1011} to that message?
+\begin{center}
+\begin{tabular}{@{}cll@{}}
+\toprule
+Stop & Card 1 gives 0 & Card 1 gives 1\\
+\midrule
+3 & --- & \texttt{111}\\
+4 & \texttt{0111} & \texttt{1011}, \texttt{1101}\\
+5 & \texttt{00111}, \texttt{01011} & \texttt{10011}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{No.} Card 1 misses \texttt{111} versus \texttt{1011}. Card 2 misses \texttt{111} versus \texttt{0111}. Card 3 gives 1 on all three. Appendix~\ref{sec:C.1} proves why this matters. With one spare read, even an adaptive tree needs \emph{one fixed card} among the first \(t\) to separate all cross-layer pairs sharing its message. Two replies can separate at most two layers.
 
-At \(t=2^b+1\) both codes use exactly \(b\) bits. Their optimal extra costs have ratio \((2^b+1)/2\), which grows without bound. We now return to seven cards and ask what happens on a typical row.
+For \(t=2^b+1\), both codes use \(b\) bits and the ratio of extra costs is \((2^b+1)/2\), unbounded as \(b\) grows. What happens on an average seven-card row?
 
 \newpage
 
