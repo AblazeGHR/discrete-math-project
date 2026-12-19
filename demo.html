@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seven cards · Threshold verification</title>
+<style>
+:root{--ink:#162e38;--teal:#116760;--light:#d9eee7;--paper:#f6f6ef;--line:#d4ddd7;--gold:#fed688;--gray:#51666b}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.48 system-ui,sans-serif}
+main{max-width:1140px;margin:auto;padding:24px 32px 55px}header,.row,.tools,.phases{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:14px;border-bottom:1px solid var(--line)}.cap,header,.stage{font:700 12px/1.5 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--teal)}
+h1,h2,p{margin:0}h1,h2{font:normal clamp(34px,4.1vw,54px)/1.1 Georgia,serif;letter-spacing:-.035em}h1{margin:22px 0 9px}h2{font-size:31px}
+p{color:var(--gray)}.intro{max-width:800px}.tools{margin:20px 0 14px;gap:10px;justify-content:start}
+button,select{border:1px solid #acbeb8;border-radius:7px;padding:10px 15px;font:inherit;font-size:14px;font-weight:600;background:white;color:var(--ink);cursor:pointer;min-height:42px}
+select{max-width:100%}button:hover,select:hover{border-color:var(--teal);background:#eaf6ef}
+button:disabled{opacity:.48;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #d48315;outline-offset:3px}
+.primary{background:var(--teal);border-color:var(--teal);color:white}.primary:hover{background:#0b514a}
+.tools label{font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}.tools .space{flex:1}
+.workspace{display:grid;grid-template-columns:1.9fr 1fr;border-radius:15px;overflow:hidden;border:1px solid var(--line);background:white}
+.board{background:#103e40;color:white;padding:24px 26px;display:flex;flex-direction:column;gap:17px;min-width:0}
+.phases{gap:0;flex-wrap:nowrap}.stage{color:#a1c0ba;border-bottom:2px solid #436968;flex:1;padding:0 0 9px;text-align:center}
+.stage.active{color:var(--gold);border-color:var(--gold)}
+.board p{color:#dfede7}.cards{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-top:3px}
+.card{font:normal clamp(33px,4vw,48px) Georgia,serif;border:2px solid #fffbef;color:#173c42;background:#fffbef;box-shadow:0 4px #092e30;position:relative;aspect-ratio:.72;padding:0;width:100%;border-radius:9px;transition:transform .15s}
+.card:before{content:attr(data-i);font:600 12px system-ui;position:absolute;left:7px;top:5px}
+.card.back{background:repeating-linear-gradient(45deg,#1e5454,#1e5454 5px,#255d5b 5px,#255d5b 7px);color:#c5dcd7;border-color:#648987}
+.card.current{transform:translateY(-5px);background:var(--gold);border-color:#ffdfaa}
+.card:hover{border-color:var(--gold)}.board small{color:#bad4ce}.board code{color:white;letter-spacing:.1em}
+#reason{min-height:3em;color:#fff;font:normal 21px/1.32 Georgia,serif}
+.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:auto}.controls button{color:white;background:transparent;border-color:#739692}
+.controls button:hover{background:#245656}#step{background:var(--gold);color:#173c42;border-color:var(--gold);min-width:125px}
+aside{padding:22px;min-width:0}.log{display:flex;flex-wrap:wrap;gap:5px;min-height:28px;margin:7px 0 13px}
+.log span{background:#edf1ed;padding:4px 8px;border-radius:5px;font:14px/1.4 monospace}.log .latest{background:#fbe7ba}
+#saved{font-weight:600;padding:5px 0 13px}.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding-top:11px;gap:6px}
+.stats div{font-size:13px;color:var(--gray)}b{color:var(--ink)}.stats strong{display:block;font:normal 28px Georgia,serif;color:var(--teal)}
+#result{font-size:15px;margin-top:10px}#guide{padding:15px 0 24px;font-size:15px;min-height:78px}
+section{border-top:1px solid var(--line);padding:23px 0}.scroll{overflow:auto;margin:14px 0 10px}table{border-collapse:collapse;font-size:14px;white-space:nowrap;width:100%;font-variant-numeric:tabular-nums}
+td,th{text-align:right;border-bottom:1px solid var(--line);padding:9px 10px}td:first-child,th:first-child{text-align:left}th{font-size:12px;color:var(--gray)}
+td button{border:none;padding:0;background:none;min-height:27px;text-align:left;color:var(--teal)}tr.selected{background:var(--light)}.hint{font-size:14px;margin-top:9px}
+#checkStatus{color:var(--teal);font-weight:600;margin-top:12px}footer{font-size:14px;color:var(--gray)}
+@media(max-width:870px){.workspace{grid-template-columns:1fr}.tools .space{display:none}main{padding:18px}.card{max-height:126px}.intro{font-size:15px}}
+@media(max-width:560px){main{padding:14px}header{font-size:10px}.tools label{width:100%;justify-content:space-between}select{width:72%}.board{padding:16px 12px}.cards{gap:5px}.card{font-size:26px;border-radius:5px;aspect-ratio:.65}.card:before{font-size:10px;top:1px;left:2px}.stage{font-size:10px;letter-spacing:.035em}.controls button,button{padding:8px 11px}#reason{font-size:19px}.controls{gap:7px}.tools{gap:7px}#step{min-width:106px}aside{padding:16px}.card.back{font-size:20px}}
+</style>
+<main>
+<header><span>CS201 &nbsp; / &nbsp; Discrete mathematics</span><span>Threshold verification &nbsp; · &nbsp; 03 → 04</span></header>
+<h1>What should one bit remember?</h1>
+<p class="intro">Stop when either label appears three times. Keep the winner and a short message, then turn the cards face down. Can you find a fourth match without recovering the old position?</p>
+<div class="tools">
+<label>Save <select id="encoder"><option value="parity">One bit · parity</option><option value="stop1">One bit · stop group</option><option value="shared">One bit · L/R split</option><option value="none">No auxiliary bits</option><option value="stop2">Two bits · exact stop</option><option value="ref">Reference · keep state</option></select></label>
+<label>Task <select id="task"></select></label>
+<span class="space"></span><button id="example">Example</button><button id="random">Random row</button>
+</div>
+<div class="workspace">
+<div class="board">
+<div class="phases"><span class="stage">1 &nbsp; Scan</span><span class="stage">2 &nbsp; Restart</span><span class="stage">3 &nbsp; Verify</span></div>
+<div class="cards" id="cards"></div>
+<div class="row"><small>Input &nbsp; <code id="input"></code></small><small>Tap a card to edit and reset.</small></div>
+<p id="reason" aria-live="polite"></p>
+<div class="controls"><button id="step">Next read</button><button id="play">Play</button><button id="reset">Reset</button></div>
+</div>
+<aside>
+<div class="cap">First scan · observer view</div><div class="log" id="prefix"></div>
+<div class="cap">Kept across restart</div><div id="saved"></div>
+<div class="cap">Queries · position → label</div><div class="log" id="log"></div>
+<div class="stats"><div>Reads Q<strong id="cost"></strong></div><div>Reference B<strong id="base"></strong></div><div>Extra Q − B<strong id="extra"></strong></div></div>
+<p id="result" aria-live="polite"></p>
+</aside>
+</div>
+<p id="guide"></p>
+<section>
+<div class="row"><h2>Same cards, different choices</h2><button class="primary" id="check">Check all 128 rows</button></div>
+<p class="hint">Select a strategy to replay it. The comparison table can see the full row. The verifier sees only what it saves and what it asks for.</p>
+<div class="scroll"><table><thead><tr><th>Saved information / task</th><th>Message</th><th>Queries in order</th><th>Q</th><th>Q − B</th><th>Slack</th><th>Answer</th></tr></thead><tbody id="compare"></tbody></table></div>
+<p class="hint">Each new read costs one. A cached reply is free. Slack is the allowed excess on every input. A negative excess means the strategy beats the reference on this row.</p>
+<div id="checkStatus" role="status"></div>
+<div id="audit" hidden><div class="scroll"><table><thead><tr><th>Strategy</th><th>Correct</th><th>Within budget</th><th>Mean Q</th><th>Max extra</th><th>Extra reads × rows</th></tr></thead><tbody id="totals"></tbody></table></div>
+<p class="hint">Each row is equally likely. The mean counts only reads after restart. With parity fixed, direct verification takes 2.71875 reads versus 3 for recovery. With the L/R split both tasks attain their optima, 2.71875 and 2.9375.</p></div>
+</section>
+<footer>Seven cards · Sections 4, 6 and 7 of <em>How Much State Must Survive a Restart?</em> &nbsp; / &nbsp; Haorong Guo</footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const modes = [
+  ["ref","Continue","Reference",0],
+  ["none","Scan again","No bit / scan again",4],
+  ["none","Recover stop","No bit / recover",4],
+  ["none","Direct answer","No bit / direct",4],
+  ["stop1","Recover stop","Stop group / recover",3],
+  ["parity","Recover stop","Parity / recover",2],
+  ["parity","Direct answer","Parity / direct",2],
+  ["shared","Recover stop","L/R split / recover",2],
+  ["shared","Direct answer","L/R split / direct",2],
+  ["stop2","Continue","Exact stop / resume",0]
+];
+const guides = {
+  ref:"Keep the original stop and counts. Continue until a fourth match appears or the row ends. This sets B for this row only.",
+  none:"Keep only the winner. Scan again checks at most four cards. Recovery also stops early on the second mismatch. Direct uses a decision tree optimized once over all possible rows under slack 4.",
+  parity:"Count matches with the winner among cards 1–3. Odd means one or three. Even means two. With even parity, a match on card 6 alone proves there is a fourth match.",
+  shared:"Start with parity and move the normalized prefix 01101 from even to odd. The enlarged group is L, the remaining group R. This bit minimizes both averages with different query rules.",
+  stop1:"Save 1 if the scan stopped at 5, otherwise 0. For stops 3 and 4, check whether all of cards 1–3 match the winner.",
+  stop2:"Save the stop minus three as two bits. The verifier continues from the next card with no extra reads."
+};
+function encode(prefix,winner,kind){
+  const p=prefix.map(x=>Number(x===winner)),d=p.length;
+  const odd=(p[0]+p[1]+p[2])%2;
+  switch(kind){
+    case "ref":return d;
+    case "none":return null;
+    case "stop1":return Number(d===5);
+    case "stop2":return d-3;
+    case "parity":return odd;
+    case "shared":return Number(odd || p.join("")==="01101");
+  }
+}
+function message(kind,m){
+  switch(kind){
+    case "ref":return "stop "+m;
+    case "none":return "none";
+    case "stop1":return m?"1 · stop 5":"0 · stop 3 or 4";
+    case "stop2":return m.toString(2).padStart(2,"0")+" · stop "+(3+m);
+    case "parity":return m?"1 · odd":"0 · even";
+    case "shared":return m?"1 · L":"0 · R";
+  }
+}
+// Compile a fixed tree from public possibilities. No live input enters this search.
+function zeroTree(){
+  const rows=[];
+  for(let i=0;i<128;i++){
+    const x=i.toString(2).padStart(7,"0").split("").map(Number);
+    let count=0,d=x.findIndex(v=>(count+=v)===3)+1;
+    if(!d || d>5) continue;
+    const j=x.indexOf(1,d);
+    rows.push({x,yes:j>=0,limit:4+(j<0?7-d:j-d+1)});
+  }
+  const memo=new Map();
+  function solve(group,seen,key){
+    if(memo.has(key)) return memo.get(key);
+    if(group.every(r=>r.yes===group[0].yes)) return {cost:0,yes:group[0].yes};
+    let best={cost:Infinity};
+    if(group.some(r=>r.limit<=seen))return best;
+    for(let i=0;i<7;i++)if(key[i]==="-"){
+      const sets=[[],[]];
+      for(const r of group)sets[r.x[i]].push(r);
+      if(sets.some(s=>!s.length))continue;
+      const next=sets.map((s,b)=>solve(s,seen+1,key.slice(0,i)+b+key.slice(i+1)));
+      const cost=group.length+next[0].cost+next[1].cost;
+      if(cost<best.cost)best={cost,i:i+1,next};
+    }
+    memo.set(key,best);return best;
+  }
+  return solve(rows,0,"-------");
+}
+const tree=zeroTree();
+// Only the saved message and a match oracle cross the restart.
+function verify(kind,task,m,ask){
+  let d;
+  const direct=task==="Direct answer";
+  if(kind==="ref") d=m;
+  else if(kind==="stop2") d=m+3;
+  else if(kind==="none"){
+    if(direct){
+      let node=tree;
+      while(node.next)node=node.next[+ask(node.i,"Follow the best remaining branch of the zero-bit tree.")];
+      return {yes:node.yes};
+    }
+    let hits=0;
+    for(let i=1;i<=4;i++){
+      hits+=ask(i,"Count matches again to locate the third.");
+      if(hits===3){d=i;break}
+      if(task==="Recover stop" && i-hits===2){d=5;break}
+    }
+    d=d||5;
+  }else if(kind==="stop1"){
+    d=m?5:([1,2,3].every(i=>ask(i,"Only stops 3 and 4 are possible. Test for three matches."))?3:4);
+  }else if(m){
+    const why="Two matches on cards 1 and 2 mean stop 3. A mismatch means stop 5.";
+    d=ask(1,why)&&ask(2,why)?3:5;
+  }else if(direct){
+    const [a,b]=kind==="parity"?[4,5]:[5,4];
+    const yes=ask(6,"We already have three matches by card 5. Try card 6 first.")||
+      (ask(a,"A match on both 4 and 5 would also settle it.")&&ask(b,"Check the other card in the pair."))||
+      ask(7,"The last possible fourth match is card 7.");
+    return {yes};
+  }else if(kind==="parity")d=ask(4,"Exactly two early matches. Card 4 determines the stop.")?4:5;
+  else d=(!ask(5,"A mismatch at card 5 forces stop 4.")||ask(4,"A match at card 4 means stop 4, otherwise 5."))?4:5;
+  for(let i=d+1;i<=7;i++)if(ask(i,"Stop "+d+" is known. Look for a fourth match."))return {yes:true,d};
+  return {yes:false,d};
+}
+function simulate(x,index){
+  const [kind,task,,slack]=modes[index],prefix=[],counts=[0,0];
+  let winner;
+  for(const value of x){
+    prefix.push(value);
+    if(++counts[value]===3){winner=value;break}
+  }
+  const m=encode(prefix,winner,kind);
+  const reads=[],cache=new Map();
+  function ask(i,why){
+    if(!Number.isInteger(i)||i<1||i>7)throw Error("Invalid query");
+    if(cache.has(i))return cache.get(i);
+    const hit=x[i-1]===winner;
+    cache.set(i,hit);
+    reads.push({i,value:x[i-1],hit,why});
+    return hit;
+  }
+  const {yes,d}=verify(kind,task,m,ask);
+  return {prefix,winner,kind,m,yes,d,reads,q:reads.length,slack};
+}
+// Only the observer and test harness know this independent baseline.
+function oracle(x){
+  const winner=Number(x.slice(0,5).reduce((s,v)=>s+v,0)>=3);
+  const matches=x.flatMap((v,i)=>v===winner?[i+1]:[]);
+  const d=matches[2],b=(matches[3]||7)-d;
+  return {d,b,winner,yes:matches.length>=4};
+}
+let x=[1,1,0,1,0,1,0],mode=6,frame=0,timer=null,run,base;
+const tag=(v,cls="")=>'<span class="'+cls+'">'+v+'</span>';
+const signed=n=>n>0?"+"+n:String(n);
+const yn=b=>b?"Yes":"No";
+function pause(){clearInterval(timer);timer=null;$("play").textContent="Play"}
+function render(){
+  const {prefix,winner,kind,m,reads,slack,yes}=run;
+  const n=prefix.length, scan=frame<=n,restart=frame===n+1;
+  const q=Math.max(0,frame-n-1),done=q===reads.length&&!scan&&!restart;
+  const shown=reads.slice(0,q),last=shown.at(-1);
+  const current=scan?frame:last?.i;
+  document.querySelectorAll(".stage").forEach((el,i)=>el.classList.toggle("active",i===(scan?0:restart?1:2)));
+  $("input").textContent=x.join("");
+  for(let i=1;i<=7;i++){
+    const hidden=frame>0 && (scan?i>frame:!shown.some(r=>r.i===i));
+    const card=$("cards").children[i-1];
+    card.className="card"+(hidden?" back":"")+(current===i?" current":"");
+    card.textContent=hidden?"?":x[i-1];
+    card.setAttribute("aria-label","Card "+i+", "+(hidden?"face down":x[i-1])+". Flip value and reset.");
+  }
+  const seen=prefix.slice(0,frame);
+  $("prefix").innerHTML=seen.length?tag(seen.join(""))+(frame>=n?tag("stop "+n):""):"Waiting for a read";
+  $("saved").textContent=frame>=n?"Winner "+winner+" · "+message(kind,m):"Waiting for the winner";
+  $("log").innerHTML=shown.map((r,j)=>tag(r.i+" → "+r.value,j===q-1?"latest":"")).join("")||"No queries yet";
+  $("cost").textContent=q;
+  $("base").textContent=frame>=n?base.b:"–";
+  $("extra").textContent=done?signed(q-base.b):"–";
+  $("result").textContent=done?yn(yes)+" · "+q+" of "+(base.b+slack)+" reads used.":"Allowed slack "+slack+(frame>=n?" · budget "+(base.b+slack):"");
+  let why="Turn over the cards from left to right. Which label reaches three first?";
+  if(frame>0 && frame<n)why="So far, "+seen.filter(v=>v===0).length+" zeros and "+seen.filter(v=>v===1).length+" ones. Keep scanning.";
+  if(frame===n)why="Label "+winner+" wins on card "+n+". Save the message using only this prefix.";
+  if(restart)why=kind==="ref"?"The reference keeps the full position and counts. Continue from the next card.":"Cards face down. Only the winner and any saved bits are available for verification.";
+  if(last)why=last.why+" Card "+last.i+(last.hit?" matches.":" does not match.")+(done?(yes?" Four matches confirmed.":" No fourth match is possible."):"");
+  $("reason").textContent=why;
+  $("step").textContent=frame===n?"Restart":done?"Finished":frame===0?"Start scan":"Next read";
+  $("step").disabled=done;$("play").disabled=done;
+  if(done)pause();
+}
+function reset(){
+  pause();frame=0;run=simulate(x,mode);base=oracle(x);
+  $("encoder").value=run.kind;
+  $("task").replaceChildren();
+  modes.forEach(([kind,task],i)=>{if(kind===run.kind)$("task").add(new Option(task,i,false,i===mode))});
+  $("task").disabled=$("task").length<2;
+  $("guide").textContent=guides[run.kind];
+  $("compare").innerHTML=modes.map(([, ,title],i)=>{
+    const r=simulate(x,i);
+    return '<tr class="'+(i===mode?"selected":"")+'"><td><button data-mode="'+i+'">'+title+'</button></td><td>'+message(r.kind,r.m)+'</td><td>'+r.reads.map(a=>a.i).join(" → ")+'</td><td>'+r.q+'</td><td>'+signed(r.q-base.b)+'</td><td>'+r.slack+'</td><td>'+yn(r.yes)+'</td></tr>';
+  }).join("");
+  render();
+}
+function next(){if(!$("step").disabled){frame++;render()}}
+function audit(){
+  const stats=modes.map(()=>({ok:0,met:0,sum:0,dist:{},worst:-Infinity}));
+  for(let n=0;n<128;n++){
+    const row=n.toString(2).padStart(7,"0").split("").map(Number);
+    const ref=oracle(row);
+    modes.forEach(([,task],i)=>{
+      const r=simulate(row,i),s=stats[i],extra=r.q-ref.b;
+      s.ok+=Number(r.yes===ref.yes&&r.winner===ref.winner&&r.prefix.length===ref.d&&
+        (task==="Direct answer"||r.d===ref.d));
+      s.met+=Number(extra<=r.slack);s.sum+=r.q;
+      s.worst=Math.max(s.worst,extra);
+      s.dist[extra]=(s.dist[extra]||0)+1;
+    });
+  }
+  $("totals").innerHTML=stats.map((s,i)=>{
+    const hist=Object.keys(s.dist).sort((a,b)=>a-b).map(k=>signed(+k)+" × "+s.dist[k]).join(" · ");
+    return "<tr><td>"+modes[i][2]+"</td><td>"+s.ok+"/128</td><td>"+s.met+"/128</td><td>"+s.sum/128+"</td><td>"+s.worst+"</td><td>"+hist+"</td></tr>";
+  }).join("");
+  $("audit").hidden=false;
+  $("checkStatus").textContent=stats.every(s=>s.ok===128&&s.met===128)?"All 1,280 runs correct and within budget.":"Check failed. See the row counts below.";
+  return stats;
+}
+for(let i=0;i<7;i++){
+  const el=document.createElement("button");el.dataset.i=i+1;
+  el.onclick=()=>{x[i]^=1;reset()};$("cards").append(el);
+}
+$("step").onclick=()=>{pause();next()};
+$("play").onclick=()=>{if(timer)return pause();$("play").textContent="Pause";timer=setInterval(next,940);next()};
+$("reset").onclick=reset;
+$("random").onclick=()=>{x=Array.from({length:7},()=>Number(Math.random()<.5));reset()};
+$("example").onclick=()=>{x=[1,1,0,1,0,1,0];mode=6;reset()};
+$("encoder").onchange=()=>{
+  const candidates=modes.map((m,i)=>m[0]===$("encoder").value?i:-1).filter(i=>i>=0);
+  mode=candidates.find(i=>modes[i][1]===modes[mode][1])??candidates[0];reset();
+};
+$("task").onchange=()=>{mode=Number($("task").value);reset()};
+$("compare").onclick=e=>{if(e.target.dataset.mode!==undefined){mode=Number(e.target.dataset.mode);reset();$("encoder").scrollIntoView({block:"start"})}};
+$("check").onclick=audit;
+reset();
+</script>
+</html>

@@ -24,7 +24,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small\sffamily\color{muted}CS201 \enspace Discrete Mathematics}
-\fancyhead[R]{\small\sffamily\color{muted}Threshold verification}
+\fancyhead[R]{\small\sffamily\color{muted}Threshold verification \enspace|\enspace V3}
 \fancyfoot[R]{\small\sffamily\color{muted}\thepage}
 \renewcommand{\headrulewidth}{0.35pt}
 \setlength{\parindent}{0pt}
@@ -34,6 +34,7 @@
 \renewcommand{\arraystretch}{1.23}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcommand{\topic}[1]{\section{\texorpdfstring{\sffamily\color{accent}#1}{#1}}}
+\newcommand{\parttitle}[1]{\subsection{\texorpdfstring{\sffamily\color{accent}#1}{#1}}}
 \newcommand{\panel}[1]{%
   \par\noindent\begingroup\setlength{\fboxsep}{10pt}%
   \colorbox{mist}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{#1}}%
@@ -48,15 +49,16 @@
 {\fontsize{30}{33}\selectfont\sffamily\bfseries
 How Much State Must\\[2pt]Survive a Restart?\par}
 \vspace{4pt}
-{\large\sffamily\color{accent}A discrete analysis of memory and read costs in threshold verification\par}
+{\large\sffamily\color{accent}What can one bit tell us about seven cards?\par}
 {\sffamily\bfseries Haorong Guo\par}
 \vspace{10pt}
 
-\panel{\textbf{Abstract.} A scanner stops when one of two labels appears \(t\) times. After a restart, it remembers the winner and must decide whether that label appears at least \(h>t\) times. How many extra bits let it match the cost of resuming the scan on \emph{each} input? For \(n\ge h+t-1\), I prove that \(\lceil\log_2 t\rceil\) bits are necessary and sufficient. For seven cards with thresholds 3 and 4, the minimum extra reads fall from four to two to zero as storage grows from zero to two bits. A coloring argument on seven prefixes proves the one-bit lower bound by hand, even though every pair can share a message at one extra read.}
 
-\topic{A question about lost information}
+\panel{\textbf{Main findings.} A scanner stops as soon as a label appears three times. After a restart it remembers the winner. Can it find out whether there is a fourth match? One bit records whether an odd number of the first three cards match the winner. This limits the extra work to \textbf{two reads} on every row. If the bit describes only where the scan stopped, the best guarantee is \textbf{three}. The gap grows on longer rows. Sometimes one card settles the answer while the old position is still unknown.}
 
-Imagine turning over seven binary cards from left to right until one label appears three times. You write down the winner, turn every card face down again, and leave the row in place. Later you need to decide whether the winner appears four times. A bookmark would tell you where to look for the next match. Could a shorter note do just as well?
+\topic{A question about lost information}\label{sec:1}
+
+Each of seven cards is marked 0 or 1. Read from left to right until one label appears three times. Record that label as the winner, then turn the cards face down without moving them. A bookmark would let you continue from the first unread card. In each row below, the very next card settles the question.
 
 \begin{center}
 \begin{tabular}{@{}lcccccccl@{}}
@@ -75,22 +77,71 @@ C & \bitcell{papergray}{0} & \bitcell{papergray}{0} & \bitcell{papergray}{1} &
 {\small\color{muted}Gray marks the scanned prefix. Teal marks the fourth 1 in each row.}
 \end{center}
 
-All three rows have winner 1. With a bookmark, each takes exactly one more read. In row A, if a verifier skips card 4, changing just that card to 0 leaves its observations unchanged and reverses the answer. The same argument forces card 5 in B and card 6 in C. A verifier with one read must therefore make three different first choices.
+In all three rows, 1 wins. In row A, if a verifier skips card 4, changing just that card to 0 leaves its observations unchanged and reverses the answer. The same argument forces card 5 in B and card 6 in C. A verifier with one read must therefore make three different first choices.
 
-One extra bit offers only two messages. By the pigeonhole principle two rows would share a message and force the same first choice. Two bits suffice to record any of the three stop positions. Section 3 extends this argument to longer rows and adaptive choices.
+One extra bit offers only two messages. By the pigeonhole principle two rows would share a message and force the same first choice. Two bits suffice to record any of the three stop positions. Section~\ref{sec:3} extends this argument to longer rows and adaptive choices.
 
 \medskip
+
 {\small\color{muted}\textbf{Research background and contributions.}
-This question grew out of my research on the \emph{Theory of Knowledge Computation} (TKC). My earlier unpublished work introduced the model, the zero-slack bound and the seven-card trade-off, including the recursive feasibility test. For this course project I study which prefixes can share a message using graph and hypergraph coloring, prove the one-bit lower bound by coloring seven prefixes, and use counting and probability to calculate average read costs. All definitions, proofs and the code needed to reproduce the finite lower bounds appear below.\par}
+This question grew out of my research on the \emph{Theory of Knowledge Computation} (TKC). My earlier unpublished work introduced the model, the zero-slack bound and the seven-card trade-off, including the recursive feasibility test. Here I use coloring and hitting sets to study which prefixes can share a message, prove the gap between stop and prefix codes, and compare the optimal means for answering and recovering the stop. All definitions and proofs are included.\par}
+
+{\small\textbf{Reading guide.} Sections 2--4 explain the budget and the one-bit strategy. Section~\ref{sec:5} uses coloring to prove optimality. Section~\ref{sec:6} compares longer rows. Section~\ref{sec:7} asks when we can skip recovery. The appendices give the general proofs and executable checks.\par}
 
 \newpage
-\topic{The restart model}
+
+\parttitle{What changes when we keep one more bit?}\label{sec:1.1}
+
+Imagine you kept a bookmark and could continue exactly where you left off. Use the number of cards you would turn over \emph{after} that point as the cost to beat. If that cost is two on a particular row and your restart takes five, you spent three extra reads on that row.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}clY@{}}
+\toprule
+Bits beyond the winner & Minimum worst-case extra reads & Strategy\\
+\midrule
+0 & 4 & Find the stop again.\\
+1 & 2 & Save parity.\\
+2 & 0 & Save the stop.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The middle row is the surprise. If we only remember something about the bookmark, one bit can group two stopping positions together. If we remember something about the cards, the bit can tell us \emph{where to look} to tell the positions apart.
+
+\textbf{How far apart can these strategies get?} Let the first label to occur \(t\) times win. There are \(t\) possible stops. Give each strategy enough messages to name all but one of them. For this comparison we use \(t=2^b+1\), so \(b\) bits supply exactly \(t-1\) messages.
+\begin{center}
+\begin{tikzpicture}[x=1.9cm,y=.154cm,font=\small\sffamily]
+\node[anchor=west,text=muted] at (-.35,40) {Minimum worst-case extra reads};
+\foreach \y in {0,10,20,30}{
+ \draw[papergray,thick] (0,\y)--(4.4,\y);
+ \node[anchor=east,text=muted] at (-.04,\y) {\y};}
+\foreach \x/\b/\n in {0/1/3,1/2/5,2/3/9,3/4/17,4/5/33}{
+ \node[text=muted] at (\x,-3) {\b};
+ \fill[ink] (\x,\n) circle (1.7pt);
+ \node[above,text=ink] at (\x,\n) {\n};
+ \draw[accent,fill=white,thick] (\x,2) ++(-1.6pt,-1.6pt) rectangle ++(3.2pt,3.2pt);}
+\draw[ink,thick] (0,3)--(1,5)--(2,9)--(3,17)--(4,33);
+\draw[accent,thick,dashed] (0,2)--(4,2);
+\node[anchor=west,text=ink] at (4.18,33) {Stop only \(\ (t)\)};
+\node[anchor=west,text=accent] at (4.18,2) {Prefix \(\ (2)\)};
+\node[text=muted] at (2,-7) {Auxiliary bits \(b\)};
+\end{tikzpicture}
+
+{\small\color{muted}Each point compares equal storage on the same problem. The winner must reach a target of \(h>t\), with at least \(h+t-1\) cards. Section~\ref{sec:6} explains both curves.}
+\end{center}
+
+\panel{\textbf{A different question.} Suppose our only job is to answer Yes or No. Must we locate the bookmark at all? In Section~\ref{sec:7}, one look at card 6 answers the question even though the bookmark could still be in either of two places.}
+
+\textbf{Course connections.} We use the pigeonhole principle to count messages, propositional logic and induction to search decision trees, equivalence relations and coloring to group prefixes, and combinatorial counting and recurrences to compute averages.
+
+\newpage
+\topic{The restart model}\label{sec:2}
 
 The input is a fixed binary row \(x=(x_1,\ldots,x_n)\). Positions use the same numbering before and after the restart. The public parameters are the length \(n\), the initial threshold \(t\), and the verification threshold \(h\). Use integer parameters with
 \[
-1\le t<h,\qquad 2t-1\le n,\qquad h+t-1\le n.
+1\le t<h,\qquad n\ge h+t-1.
 \]
-The first inequality makes the second question stricter. The second ensures the first scan stops even if the two labels alternate. The last leaves room for the inputs used in the lower bound.
+The first scan must stop by card \(2t-1\), since one of two labels must occur at least \(t\) times by then. The length condition leaves at least \(h-t\) unread cards even at this latest stop. That gives every prefix both a Yes and a No completion.
 
 \begin{tabularx}{\linewidth}{@{}>{\bfseries}p{0.23\linewidth}Y@{}}
 \toprule
@@ -110,44 +161,46 @@ Let \(Q(x)\) count the verifier's reads, including any repeated reads. A nonnega
 \[
 Q(x)\le B_h(x)+s\qquad\text{for every }x\in\{0,1\}^n.
 \]
-We begin with \(s=0\). For example, a row where the reference scanner uses one read gives the verifier a budget of one, even if other rows have larger budgets. The verifier is never told \(B_h(x)\). We count the saved winner bit separately and measure only raw reads during verification.
+At \(s=0\), a row where the reference scanner uses one read gives the verifier a budget of one, even if other rows have larger budgets. The verifier is never told \(B_h(x)\). We count the saved winner bit separately and measure only raw reads during verification.
 
-\medskip
 {\large\sffamily\bfseries What can we save?}
 
 At the stop, the winner \(a\) has exactly \(t\) occurrences. Let \(j\) be the number of occurrences of the other label. Because the first scan stopped at the first label to reach \(t\), we have \(j\in\{0,\ldots,t-1\}\) and \(d=t+j\). Saving \(j\) in fixed-length binary uses \(\lceil\log_2 t\rceil\) bits. The verifier recovers both counts and the stop position, then runs the reference scan itself. This construction attains \(B_h(x)\) on every input.
 
-\newpage
-\topic{The exact cost of zero slack}
+\textbf{A quick check.} On \texttt{1101|010} the winner is 1 and \(d=4\). The reference reads cards 5 and 6, so \(B_4(x)=2\). A verifier allowed two extra reads may use up to four here. On row A of Section~\ref{sec:1} it may use only three.
 
-\panel{\textbf{Theorem.} Under the conditions in Section 2, the minimum number of auxiliary bits needed to verify the threshold with zero slack is \(\lceil\log_2 t\rceil\), even with adaptive random access to the original row. Here \emph{random access} means the verifier may choose any position, while its rule for doing so is deterministic.}
+\newpage
+
+\topic{The exact cost of zero slack}\label{sec:3}
+
+\panel{\textbf{Theorem.} Under the conditions in Section~\ref{sec:2}, the minimum number of auxiliary bits needed to verify the threshold with zero slack is \(\lceil\log_2 t\rceil\), even with adaptive random access to the original row. Here \emph{random access} means the verifier may choose any position, while its rule for doing so is deterministic.}
 
 A deterministic verifier is a binary decision tree. Its initial tree is chosen by the saved label and auxiliary message. Each internal node asks for a position, its two edges represent replies 0 and 1, and each leaf gives an answer. Once the starting tree and replies are fixed, the addresses and stopping point are fixed too.
 
 \textbf{1. Construct \(t\) inputs with tight deadlines.}
-Fix the saved label \(a=1\), and put \(r=h-t\). For every \(j\in\{0,\ldots,t-1\}\), define
+Fix the winner \(a=1\) and put \(r=h-t\). Write \(0^j\) for \(j\) consecutive zeros and \(\Vert\) for concatenation. For each \(j=0,\ldots,t-1\), choose the row
 \[
-x^{(j)} =
-\underbrace{0^j1^t}_{\text{first prefix}}\qquad
-\underbrace{1^r}_{\text{next }r\text{ positions}}\qquad
-\underbrace{0^{\,n-h-j}}_{\text{remaining positions}} .
+ x^{(j)}=(0^j1^t)\ \Vert\ 1^r\ \Vert\ 0^{n-h-j}.
 \]
-In this notation \(0^j\) is a run of \(j\) zeros. The first scan stops at \(t+j\), the row has exactly \(h\) ones, and the reference scanner takes \(r\) more reads. Write \(I_j=\{t+j+1,\ldots,h+j\}\) for those \(r\) positions.
+The first block is the scanned prefix. The next \(r\) ones bring the count to \(h\), and the rest of the row is zero. For example, when \(t=3,\ h=5,\ n=7,\ j=1\), the row is \texttt{0111|11|0}. The reference reads only the middle block. Write \(I_j=\{t+j+1,\ldots,h+j\}\) for those \(r\) positions.
 
 \textbf{2. Force every read.}
 For any position in \(I_j\), flip its 1 to 0. The first prefix and saved message stay the same because the changed bit is beyond the stop. The number of ones falls below \(h\), so the answer changes. If the verifier skipped that position on \(x^{(j)}\), both rows would follow the same decision-tree path and get the same answer. It must therefore read every position in \(I_j\). The budget is exactly \(r\), so these are all the positions it can read, and every reply is 1.
 
 \textbf{3. Count distinct messages.}
-If two witness rows shared a message, their \(r\) identical replies would produce the same addresses in the same order. The required sets \(I_j\) have different last positions \(h+j\). The two rows cannot share a message. Thus there must be at least \(t\) messages. Since \(b\) bits encode \(2^b\) possibilities, \(2^b\ge t\) and \(b\ge\lceil\log_2 t\rceil\). The construction in Section 2 attains the bound.\hfill\(\square\)
+If two witness rows shared a message, their \(r\) identical replies would produce the same addresses in the same order. The required sets \(I_j\) have different last positions \(h+j\). The two rows cannot share a message. Thus there must be at least \(t\) messages. Since \(b\) bits encode \(2^b\) possibilities, \(2^b\ge t\) and \(b\ge\lceil\log_2 t\rceil\). The construction in Section~\ref{sec:2} attains the bound.\hfill\(\square\)
 
 \textbf{Example with overlapping intervals.} Take \(t=3,h=5,n=7\), so \(r=2\). The required sets are \(\{4,5\}\), \(\{5,6\}\) and \(\{6,7\}\). Suppose the first two witnesses share a message. Their common first read must lie in the intersection of their required sets, so it must be at 5. Both return 1. The tree must now make the same second read, yet one row needs 4 and the other needs 6. The proof only needs the sets to be distinct.
 
 \textbf{Where the assumptions enter.} The lower bound uses both the fact that the message sees only the early prefix and the exact per-input budget. Publicly supplying \(d\) makes auxiliary storage unnecessary, since the verifier can infer \(j=d-t\). If \(h\le t\), the first scan has already established a \yes{} answer. The next section keeps the restart model and changes the read budget.
 
 \newpage
-\topic{Trading a few reads for fewer saved bits}
 
-Return to \((n,t,h)=(7,3,4)\). The table below gives the least uniform slack for each storage budget. Sections 4 and 5 establish matching upper and lower bounds. Relabel a card as 1 if it agrees with the saved label and 0 otherwise. This uses the saved label alone. The first round now always stops at the third 1, at \(d\in\{3,4,5\}\). A row is legal after relabeling exactly when the first five cards contain at least three ones. There are \(4(\binom53+\binom54+\binom55)=64\) such rows, including the four choices for the last two cards. The verification question reduces to whether there is any 1 after \(d\).
+\topic{Trading a few reads for fewer saved bits}\label{sec:4}
+
+Return to \(n=7,\ t=3,\ h=4\). For convenience, write 1 on any card that matches the winner and 0 on the others. The saved winner lets us do this one card at a time. In this \emph{normalized} row the third 1 occurs at \(d=3,4\) or 5. We need just one more 1 after \(d\).
+
+The table gives the least slack at each storage budget. We first show how to attain the entries. Sections 5 and 6 explain why no verifier can do better.
 
 \begin{center}
 \begin{tabularx}{\linewidth}{@{}ccY@{}}
@@ -161,71 +214,81 @@ Auxiliary bits \(b\) & Minimum slack \(s\) & Strategy attaining it \\
 \end{tabularx}
 \end{center}
 
-Each strategy first obtains \(d\), then performs the same suffix scan as the reference. With zero bits, read from the start until the third 1 appears, using at most four reads. If the third 1 has yet to appear after four reads, the first five must nevertheless contain at least three ones. The stop is therefore at 5, with no need to read position 5.
+\textbf{No auxiliary bits.} Read from the start until the third 1 or until four cards have been read. If the third 1 has yet to appear, it must be at card 5. Resume from the next card.
 
-With one bit, assign the prefixes \texttt{00111}, \texttt{10011}, \texttt{10101}, \texttt{1101}, and \texttt{111} to group A. Group B contains \texttt{01011}, \texttt{01101}, \texttt{11001}, \texttt{0111}, and \texttt{1011}. Save which group the first scan saw. The following decoding rules use at most two reads and follow by checking the prefixes in each group.
+\textbf{One auxiliary bit.} Count the matches among cards 1, 2 and 3. This count cannot be zero, since three zeros would have made the other label win. Store 1 for an odd count and 0 for an even count. This bit is the \emph{parity}
+\[
+ m=(x_1+x_2+x_3)\bmod 2.
+\]
+Those three cards are always part of the scanned prefix. What does the bit tell us after a restart?
 
 \begin{center}
-\begin{tabularx}{\linewidth}{@{}clYY@{}}
+\begin{tabularx}{\linewidth}{@{}llY@{}}
 \toprule
-Group & First read & If the reply is 0 & If the reply is 1 \\
+Saved bit & Matches in cards 1--3 & How to find \(d\)\\
 \midrule
-A & Position 2 & \(d=5\) & Read position 3. Set \(d=4\) on 0 or \(d=3\) on 1. \\
-B & Position 3 & \(d=5\) & Read position 4. Set \(d=5\) on 0 or \(d=4\) on 1. \\
+Even (0) & Exactly two & Read card 4. A 1 gives \(d=4\), a 0 gives \(d=5\).\\
+Odd (1) & One or three & Read card 1. If it is 1, read card 2 too. Two ones give \(d=3\). Any zero gives \(d=5\).\\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-For example, the prefix \texttt{1101} is in A. Position 2 returns 1, so the verifier reads position 3, gets 0, and infers \(d=4\). It then begins checking for a fourth 1 at position 5. The cost of learning \(d\) is two reads on this branch. With two bits, the verifier uses the general construction and spends zero reads to learn \(d\).
+The odd case is the key. Two observed ones rule out a count of one, so the third card must also be 1. A zero rules out three matches. With only one match in the first three cards, both cards 4 and 5 must be 1, because the first five contain at least three matches.
 
-\textbf{Why use the prefix?} A code based solely on the stop would assign all prefixes of the same length to the same group. Our code also uses the order of the cards. For instance, \texttt{00111} and \texttt{01011} both stop at 5 but receive different codes. This lets the verifier choose which card to inspect first.
+\panel{\textbf{Same stop, different messages.} Both \texttt{00111} and \texttt{01101} stop at 5. The first has odd parity, so a zero at card 1 identifies the stop. The second has even parity, so a zero at card 4 identifies it. The bit tells us which card to inspect.}
 
-These algorithms give upper bounds. To prove the table is exact, we must also rule out a verifier that answers directly without first discovering \(d\). Section 5 tests all possible first reads recursively. Section 6 proves the one-bit lower bound independently by coloring prefixes.
+In both cases we spend at most two reads finding \(d\), then exactly \(B_4(x)\) more on the suffix. With two bits, storing \(d-3\) eliminates the search entirely.
+
+\textbf{Could a shortcut beat the table?} A verifier only owes us a Yes or No. It could answer without ever learning \(d\). The lower bounds must cover these shortcuts too.
 
 \newpage
-\topic{Lower bounds by exhaustive search}
 
-For one possible saved message, let \(V\) be the set of rows still compatible with the message and observed replies, and let \(U\) be the set of unread positions. A read of an already known position can be deleted because its reply is determined. Hence \(q=7-|U|\) is the number of reads on the path. Each row \(x\) has its own deadline \(B_h(x)+s\). Define feasibility to mean that a single decision tree can finish correctly on all rows in \(V\) by their respective deadlines.
+\topic{When can prefixes share a message?}\label{sec:5}
 
-Write \(F_s(V,U)\) for this condition. For a query \(i\), let \(V_{i,c}=\{x\in V:x_i=c\}\). When no stopping rule applies, the recursion is
+Two encoders could both save one bit and give very different guarantees. To see how the choice matters, write down the groups of prefixes it puts together.
+
+\textbf{Ten prefixes, two groups.} Fix the winner and normalize as in Section~\ref{sec:4}. If the stop is \(d=3+j\), card \(d\) must be 1. We can choose any \(j\) of the first \(2+j\) positions for the zeros. Every choice allows every possible ending.
+\begin{center}
+\begin{tabular}{@{}clrrr@{}}
+\toprule
+Stop & Possible prefixes & Count & Endings each & Rows\\
+\midrule
+3 & \texttt{111} & 1 & 16 & 16\\
+4 & \texttt{0111, 1011, 1101} & 3 & 8 & 24\\
+5 & \texttt{00111, 01011, 10011, 01101, 10101, 11001} & 6 & 4 & 24\\
+\bottomrule
+\end{tabular}
+\end{center}
+An encoder \(f\) defines an equivalence relation on prefixes,
 \[
-F_s(V,U)=\bigvee_{i\in U}\ \bigwedge_{c\in\{0,1\}}
-F_s(V_{i,c},\,U\setminus\{i\}).
+       p\sim q \quad\Longleftrightarrow\quad f(p)=f(q).
 \]
-The order of the tests matters.
-\begin{enumerate}
-\setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}
-\item An empty \(V\) is feasible because no input reaches that branch.
-\item If some \(x\in V\) has already exceeded its deadline, the state is infeasible. If every row is within its deadline and the answers agree, stop with that answer.
-\item If the answers disagree and a row is exactly at its deadline, the state is infeasible. Any additional read would make that row late.
-\item Otherwise try every \(i\in U\). Split \(V\) by the bit at \(i\), remove \(i\) from \(U\), and test both child states. The state is feasible if some choice of \(i\) makes both children feasible.
-\end{enumerate}
-For example, suppose two rows still fit the replies after two reads. Their answers disagree, and their deadlines are two and five reads. Asking a third question would break the tighter deadline, so this branch already fails.
+Equality makes this reflexive, symmetric and transitive. The equivalence classes partition the prefixes. Every row in the same class starts with the same decision tree. Call a group \emph{feasible} if one tree works for all its rows within their individual deadlines.
 
-The recursion is complete by induction on \(|U|\). The first three cases decide exactly when an answer can be returned or the deadline forces failure. In the last case any successful decision tree must start with one of the tested positions. Conversely, any position with two feasible children gives a tree by attaching those two continuations.
+\panel{\textbf{A bit is a partition.} Exchanging the labels 0 and 1 changes nothing. Put \texttt{111} on the left. Each of the other nine prefixes can go left or right, giving \(2^9=512\) splits, including the option of leaving one side empty. A split works exactly when both sides are feasible.}
 
-\textbf{Zero bits.} At slack 3 the root contains all 64 rows. Trying positions 1 through 5 gives two infeasible branches each. Trying position 6 or 7 gives an infeasible 0 branch. Both answers occur in the root, so one cannot stop there. No tree succeeds. The four-read construction yields the minimum.
-
-\textbf{One bit.} There are ten possible early prefixes: one ending at 3, three ending at 4, and six ending at 5. All rows sharing a prefix must have the same message. Enumerate the \(2^{10}=1024\) subsets of the prefixes as possible message groups, then test each group with the recursion at slack 1. A one-bit encoding works only if some subset and its complement are both feasible. There are \(2^9=512\) unordered pairs of complements, including the empty/full pair.
+\textbf{How can we test a group?} Begin with all its possible rows. If they agree on the answer, stop. If they disagree and one row has reached its deadline, the group fails. Otherwise try a card. A 0 leaves one smaller problem and a 1 leaves another. We need \emph{some} card for which \emph{both} replies work. This is the logical OR of several AND conditions. Each step uses one fewer unread card, so induction proves the search complete (Appendix~\ref{sec:A}).
 
 \begin{center}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
-Number of prefixes in group & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7--10 \\
+Group size & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7--10 \\
 \midrule
-Feasible groups at slack 1 & 1 & 10 & 45 & 72 & 51 & 15 & 2 & 0 \\
+Feasible at slack 1 & 1 & 10 & 45 & 72 & 51 & 15 & 2 & 0 \\
 \bottomrule
 \end{tabular}
 \end{center}
+Of \(2^{10}=1024\) groups, 196 work at slack 1, yet none has a feasible complement. With no bit, even slack 3 fails on the full set. Appendix~\ref{sec:E} reproduces both tests.
 
-There are 196 feasible groups and zero feasible pairs of complements. Thus one bit cannot attain slack 1. Feasibility can only improve when slack increases, so this also rules out slack 0. The two-read construction yields the minimum. For two bits, slack 0 already attains the smallest permitted slack.
+\textbf{The puzzle.} All \(\binom{10}{2}=45\) pairs work at slack 1. How can two groups be impossible when any two prefixes can go together?
 
 \newpage
-\topic{From a conflict graph to a coloring problem}
+
+\parttitle{Why a conflict graph misses the problem}\label{sec:5.1}
 
 Treat each legal prefix as a vertex and each possible saved message as a color. A color class is the set of prefixes that share one message. To use the same color on a group, a single verification tree must meet the deadlines for every completion of every prefix in that group.
 
-\textbf{Zero slack gives a triangle.} Join two prefixes by an edge if they cannot share a message. An ordinary proper coloring gives different colors to the two ends of every edge. The prefixes \texttt{111}, \texttt{0111}, and \texttt{00111} from Section 1 have witnesses whose required first reads are 4, 5, and 6. Every pair conflicts, giving a triangle. A triangle needs three colors, so it rules out one bit. In Section 3, the \(t\) witnesses give a \emph{clique}, a set of \(t\) vertices with an edge between every pair.
+\textbf{Zero slack gives a triangle.} Join two prefixes by an edge if they cannot share a message. An ordinary proper coloring gives different colors to the two ends of every edge. The prefixes \texttt{111}, \texttt{0111}, and \texttt{00111} from Section~\ref{sec:1} have witnesses whose required first reads are 4, 5, and 6. Every pair conflicts, giving a triangle. A triangle needs three colors, so it rules out one bit. In Section~\ref{sec:3}, the \(t\) witnesses give a \emph{clique}, a set of \(t\) vertices with an edge between every pair.
 
 \textbf{One extra read exposes a three-way conflict.}
 At slack 1 all 45 pairs are feasible, so the ordinary conflict graph has no edges. Consider the following three prefixes. The bar separates the prefix from one possible completion.
@@ -244,7 +307,7 @@ For \(P,Q\), the stop is already known. For \(P,R\), card 2 reveals the stop. Fo
 
 \textbf{A direct proof.} Follow the tree on the Yes row \texttt{0111100}. Its budget is two reads, since the reference finds the fourth 1 immediately. The first No row differs from it only at position 2. The second differs only at position 3. Correctness forces the tree to inspect both positions on the Yes row. Now change its fifth card to 0. This gives \texttt{0111000}, another completion of \(R\), with answer No. The two reads at positions 2 and 3 give exactly the same replies. The tree would still answer Yes, a contradiction. This proof also covers a tree that tries to answer without recovering the stop.
 
-\textbf{Coloring the hypergraph.} A hypergraph permits edges with more than two vertices. Use the minimal infeasible groups as edges, including \(\{P,Q,R\}\). A feasible group stays feasible when prefixes are removed, since the same tree still works. Conversely every infeasible group contains a minimal one by repeated deletion. Thus a color class admits a tree exactly when it contains no entire edge. With \(\chi\) the fewest colors avoiding a monochromatic edge, the bit cost is \(\lceil\log_2\chi\rceil\). Section 5 rules out two colors at slack 1, and coloring by stop gives three. We can prove the need for three colors directly.
+\textbf{Why a graph misses this conflict.} Each pair works, so no ordinary edge can mark the failure. A \emph{hypergraph} lets one edge connect all three prefixes. Use the minimal infeasible groups as edges, including \(\{P,Q,R\}\). A feasible group stays feasible when prefixes are removed, since the same tree still works. Conversely every infeasible group contains a minimal one by repeated deletion. Thus a color class admits a tree exactly when it contains no entire edge. With \(\chi\) the fewest colors avoiding a monochromatic edge, the bit cost is \(\lceil\log_2\chi\rceil\). Can we prove that two colors fail without running the search?
 
 \begin{center}
 \begin{tikzpicture}[prefix card/.style={draw=accent, fill=white, rounded corners=2pt,
@@ -256,9 +319,9 @@ For \(P,Q\), the stop is already known. For \(P,R\), card 2 reveals the stop. Fo
   \node[font=\small] at (1.4,-0.83) {Slack 0, three pairwise conflicts};
   \begin{scope}[xshift=6.7cm]
     \draw[accent, thick, fill=mist] (1.4,0.55)
-      ellipse [x radius=2.16cm, y radius=1.0cm];
-    \node[prefix card] at (0, 0.18) {00111};
-    \node[prefix card] at (2.8, 0.18) {01011};
+      ellipse [x radius=2.36cm, y radius=1.05cm];
+    \node[prefix card] at (0.25, 0.24) {00111};
+    \node[prefix card] at (2.55, 0.24) {01011};
     \node[prefix card] at (1.4, 1.17) {0111};
     \node[font=\small] at (1.4,-0.83) {Slack 1, one three-way conflict};
   \end{scope}
@@ -266,9 +329,10 @@ For \(P,Q\), the stop is already known. For \(P,R\), card 2 reveals the stop. Fo
 \end{center}
 
 \newpage
-{\Large\sffamily\bfseries\color{accent}Why two colors cannot work\par}
 
-The following proof needs only seven of the ten prefixes and no search. Suppose one extra read is allowed. Name the prefixes by the positions of the zeros among their first three cards. The letters here name individual prefixes.
+\parttitle{Why two colors cannot work}\label{sec:5.2}
+
+Seven prefixes suffice for a proof by hand. Suppose one extra read is allowed. Name the prefixes by the positions of the zeros among their first three cards. The letters here name individual prefixes.
 
 \begin{center}
 \begin{tabular}{@{}clll@{}}
@@ -302,17 +366,509 @@ Take the Yes row \texttt{1111100} with prefix \(A\) and budget two. Its differen
 
 \panel{\textbf{The coloring argument.} Color \(A\) red. If some \(B_i\) is red, group 1 forces both remaining \(B_j,B_k\) to be blue. Group 2 forces \(C_{jk}\) blue too, violating group 3.
 
-If every \(B_i\) is blue, group 3 forces every \(C_{ij}\) red, violating group 4. Thus two colors fail. Coloring by the three stop positions works, so \(\chi=3\). One bit cannot achieve slack 1, and the one-bit strategy in Section 4 achieves slack 2.}
+If every \(B_i\) is blue, group 3 forces every \(C_{ij}\) red, violating group 4. Thus two colors fail. Coloring by the three stop positions works, so \(\chi=3\). One bit cannot achieve slack 1, and the one-bit strategy in Section~\ref{sec:4} achieves slack 2.}
 
 \medskip
-\textbf{What the full search adds.} The ten vertices have 48 minimal conflicts of size three and just one of size four. Even all 48 triples together permit one split, up to exchanging colors. It puts \(A,C_{12},C_{13},C_{23}\) on one side and the other six prefixes on the other. The unique four-vertex edge eliminates exactly that split. Appendix A.2 checks these counts independently of the proof.
+\textbf{What the full search adds.} The ten vertices have 48 minimal conflicts of size three and just one of size four. Even all 48 triples together permit one split, up to exchanging colors. It puts \(A,C_{12},C_{13},C_{23}\) on one side and the other six prefixes on the other. The unique four-vertex edge eliminates exactly that split. \hyperlink{list2}{Appendix E.2} checks these counts independently of the proof.
 
 \newpage
-\topic{Counting prefixes and averaging reads}
+
+\parttitle{The four prefixes that change roles}\label{sec:5.3}
+
+Now let a vertex stand for a \emph{card position}. Consider the four prefixes \(A,C_{12},C_{13},C_{23}\). We know they cannot share a message at slack 1. How much would it cost to put them together?
+
+\begin{center}
+\begin{minipage}{.49\linewidth}\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Prefix & Stop & Zeros in cards 1--3\\
+\midrule
+\texttt{111} & 3 & none\\
+\texttt{00111} & 5 & \(\{1,2\}\)\\
+\texttt{01011} & 5 & \(\{1,3\}\)\\
+\texttt{10011} & 5 & \(\{2,3\}\)\\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}{.47\linewidth}\centering
+\begin{tikzpicture}[card/.style={circle,draw=accent,minimum size=7mm,inner sep=1pt}]
+\node[card,fill=accent,text=white] (a) at (0,0) {1};
+\node[card,fill=accent,text=white] (b) at (3,0) {2};
+\node[card] (c) at (1.5,1.25) {3};
+\draw[accent,thick] (a) -- (b) -- (c) -- (a);
+\end{tikzpicture}\par
+{\small\color{muted}Cards 1 and 2 meet all three edges.}
+\end{minipage}
+\end{center}
+
+Each edge lists the zeros of one longer prefix. Reading cards 1 and 2 catches a zero in every longer prefix. Two ones identify \(A\). In graph theory a set meeting every edge is a \emph{vertex cover}. A triangle needs two vertices. Group 4 on the previous page proves that even a direct answer needs two extra reads in the worst case.
+
+\panel{\textbf{Look again at the saved bit.} In the table, the first three cards contain either three ones or just one. These are exactly the odd prefixes from Section~\ref{sec:4}. At slack 1 this group destroys the only split left by the triples. At slack 2 the very same split works. Section~\ref{sec:7} shows that it also minimizes average reads for fair cards.}
+
+\textbf{What if a prefix has more zeros?} A set of positions that meets each possible zero set is called a \emph{hitting set}. With four initial positions, imagine that the long prefixes have zeros everywhere except at one of the four positions. One test might find the exceptional 1. Two different tests must find a 0.
+
+This counting idea extends beyond the example. Start with \(t\) ones. Allow a second kind of prefix formed by flipping exactly \(j\) of them to zero and appending \(j\) ones, for one fixed \(1\le j<t\). If a message covers the original prefix and a nonempty selection of these longer ones, and no others, its optimal slack is the size of a smallest hitting set. Appendix~\ref{sec:B} proves both directions.
+
+\textbf{How large a group must we check?} For four initial positions, the original prefix together with all four long prefixes above makes a five-way conflict at slack 1. Removing any long prefix leaves one position that catches every remaining zero set. Removing the original prefix leaves only one stop. Appendix~\ref{sec:B} gives examples of every size from 3 to \(t+1\).
+
+So a list of pairwise conflicts misses essential information. We now ask how much we lose when we forget the arrangement of the cards and encode only the stop.
+
+\newpage
+
+\topic{Beyond seven cards}\label{sec:6}
+
+The prefixes \texttt{00111} and \texttt{01101} both stop at 5. A code based only on the stop must give them the same message. Parity can separate them. Does this freedom matter more as the number of possible stops increases?
+
+Let \(M\) be the number of available messages for a fixed winner. Using all \(b\)-bit strings gives \(M=2^b\). In both cases the verifier may query any card.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Code & What the encoder can use & Minimum slack\\
+\midrule
+Stop code & The stop \(d\) alone & \(S_{\rm pos}(M)\)\\
+Prefix code & All cards through \(d\), including their order & \(S_{\rm pre}(M)\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\panel{\textbf{Stop codes.} For \(1\le M<t\), the exact cost is \(S_{\rm pos}(M)=2t-1-M\).
+With \(M\ge t\), both encoders can store \(d\) and attain zero slack.}
+
+\textbf{Why merging two stops is expensive.} Take \(t=3,h=4,n=7\) and let stops 3 and 5 share a message. If card 1 were always the critical zero, a verifier could check it first. Instead, fix the verifier. Among cards 1--3, give the first two distinct cards it asks for a 1 and the last a 0.
+
+\begin{center}
+\begin{tikzpicture}[font=\small\sffamily,>=stealth,
+  ask/.style={draw=accent,rounded corners=2pt,minimum width=2.0cm,minimum height=0.58cm},
+  arr/.style={->,thick,draw=accent}]
+  \node[anchor=west,text=muted] at (-1.04,0.62) {First visits to cards 1--3, in the order the verifier chooses};
+  \node[text=muted] at (10.4,0.62) {Fixed row};
+  \foreach \y/\second/\last/\word in {0/3/1/011,-0.83/1/3/110}{
+    \node[ask] (a) at (0,\y) {Card 2 gives 1};
+    \node[ask] (b) at (2.95,\y) {Card \second\ gives 1};
+    \node[ask,fill=mist] (c) at (5.9,\y) {Card \last\ gives 0};
+    \node[font=\ttfamily] (d) at (10.4,\y) {\word|01|00};
+    \draw[arr] (a) -- (b);
+    \draw[arr] (b) -- (c);
+    \draw[arr] (c) -- (d);
+  }
+\end{tikzpicture}
+\end{center}
+
+Both rows answer No. Flipping the last queried left card gives stop 3 and answer Yes. Flipping either of the last two cards gives stop 5 and answer Yes. All these rows carry the same message.
+
+\textbf{Why may we choose the row this way?} Replay the verifier on the completed row. The same message gives the same first query. Each reply matches the original one, so the next query matches too. This gives a fixed hard row for any deterministic verifier we choose.
+
+The three left cards and both right cards are therefore necessary. The reference reads only the two right cards. Merging these stops costs at least three extra reads.
+
+\textbf{From two stops to a bound.} For any two merged stops \(u<v\), the same idea forces all \(u\) left cards and the \(n-v\) right cards. The reference uses at most \(n-v\) reads. Among the largest \(M+1\) stops two must share a message. The smaller of them is at least \(2t-1-M\). Appendix~\ref{sec:C} proves the claim for every query order and gives the matching strategy.
+
+\newpage
+
+\parttitle{One message short of saving the stop}\label{sec:6.1}
+
+\panel{\textbf{Theorem.} For \(t\ge2\), \(h>t\) and \(n\ge h+t-1\), the two encoders have exact costs
+\[
+  S_{\rm pos}(t-1)=t,\qquad S_{\rm pre}(t-1)=2.
+\]
+Substitute \(M=t-1\) in the stop formula for the first equality. The construction below and the lower bound in Appendix~\ref{sec:C.1} prove the second.}
+
+\textbf{An example with four messages.} Take \(t=5\). The possible stops are \(5,6,7,8,9\). Use 5 through 8 as names for the four two-bit strings. Each names a small test. If all tested cards are 1, return the named stop. Otherwise return 9.
+
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Message & Cards to check & All 1 & Any 0\\
+\midrule
+5 & 1 and 5 & 5 & 9\\
+6 & 6 & 6 & 9\\
+7 & 7 & 7 & 9\\
+8 & 8 & 8 & 9\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For the prefix \texttt{11111}, send 5. Both checks succeed. For \texttt{111100001}, the fifth 1 arrives at card 9. We can send 5 again, since card 5 is now 0. The row itself tells the verifier which of the two stops the message represents.
+
+\textbf{Why some test always works.} For general \(t\), reserve the last stop \(D=2t-1\) as the answer whenever a test finds a zero. Give the other \(t-1\) stops the tests
+\[
+ T_t=\{1,t\},\qquad T_j=\{j\}\quad(t<j<D).
+\]
+If \(d<D\), send \(d\). The stopping card is 1, and when \(d=t\) the first \(t\) cards are all 1. Thus every test selected this way succeeds.
+
+If \(d=D\), the first \(D-1\) cards contain exactly \(t-1\) ones. The tests cover \(t\) distinct positions among these cards. At least one covered position must be 0. Send the smallest \(j\) whose test contains a zero. The encoder has already seen all of these cards.
+
+In either case the verifier recovers \(d\) in at most two reads and then spends exactly \(B_h(x)\) reads on the reference scan. This proves \(S_{\rm pre}(t-1)\le2\).
+
+\textbf{Why must we sometimes spend both reads?} Think of prefixes as layers by stop. With only one spare read, a tree that serves two layers must use one fixed card to tell them apart on a carefully chosen set of inputs. That card cannot separate three layers. Within each layer after the first, it can take either value, so one shared message cannot cover the layer. Appendix~\ref{sec:C.1} turns these observations into a count forcing at least \(t\) messages.
+
+At \(t=2^b+1\) both codes use exactly \(b\) bits. Their optimal extra costs have ratio \((2^b+1)/2\), which grows without bound. We now return to seven cards and ask what happens on a typical row.
+
+\newpage
+
+\topic{Must we recover the old position?}\label{sec:7}
+
+Consider the same row as in Section~\ref{sec:2}. The first scan stops at 4. Suppose we know only the winning label 1 and the even parity bit. What can we conclude before turning over any cards?
+
+The first three cards contain exactly two ones. At least one of cards 4 and 5 is 1, since the winner must have appeared three times by card 5. So a 1 on card 6 alone proves there are four.
+
+\begin{center}
+\begin{tabular}{@{}lcccccccr@{}}
+\toprule
+Position & 1 & 2 & 3 & 4 & 5 & 6 & 7 & Reads\\
+\midrule
+Reference & 1 & 1 & 0 & 1 & \bitcell{papergray}{0} & \bitcell{mist!65!accent}{1} & 0 & 2\\
+Recover first & 1 & 1 & 0 & \bitcell{papergray}{1} & \bitcell{papergray}{0} & \bitcell{mist!65!accent}{1} & 0 & 3\\
+Direct & 1 & 1 & 0 & 1 & 0 & \bitcell{mist!65!accent}{1} & 0 & 1\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+{\small\color{muted}Shaded cards are read after restart. Teal marks the decisive read.}
+
+\textbf{Do we really still need to guess the stop?} Compare \texttt{1101010} with \texttt{1100110}. Both give the same winner, bit and reply at card 6. One stops at 4 and the other at 5. The answer is certain even though the stop is unknown.
+
+\textbf{A rule for every even row.} If card 6 is 0, we can still win if both cards 4 and 5 are 1, or if card 7 is 1. In propositional logic the full test is
+\[
+   x_6 \ \lor\ (x_4\land x_5)\ \lor\ x_7 .
+\]
+Evaluate left to right. A 0 at card 4 makes card 5 unnecessary. Two ones at 4 and 5 make card 7 unnecessary. On odd parity, use the recovery rule from Section~\ref{sec:4}.
+
+\begin{center}
+\begin{tikzpicture}[font=\small\sffamily,>=stealth,
+ card/.style={draw=accent,fill=mist,rounded corners=2pt,minimum width=14mm,minimum height=7mm},
+ path/.style={->,draw=accent,thick}]
+ \node[card] (a) at (0,0) {Card 6};
+ \node[card] (b) at (3,0) {Card 4};
+ \node[card] (c) at (6,0) {Card 5};
+ \node[card] (d) at (9,0) {Card 7};
+ \draw[path] (a)--node[above]{0}(b);
+ \draw[path] (b)--node[above]{1}(c);
+ \draw[path] (c)--node[above]{0}(d);
+ \draw[path] (b.south)--++(0,-.85) -| node[pos=.26,below]{0 skips card 5} (d.south);
+ \foreach \n/\x in {a/0,c/6,d/9}{
+   \node[text=accent] (y) at (\x,1.25) {Yes};
+   \draw[path] (\n)--node[right]{1}(y);}
+ \node (z) at (11.2,0) {No};
+ \draw[path] (d)--node[above]{0}(z);
+\end{tikzpicture}\par
+{\small\color{muted}Follow the reply at each card. A 1 means a match with the saved winner.}
+\end{center}
+
+\textbf{Checking the deadline.} Three reads always fit since \(B_4(x)\ge1\). Four occur only when \(x_6=0,\ x_4=1,\ x_5=0\). Then \(d=4\) and the reference visits cards 5, 6 and 7. Even this path fits within \(B_4(x)+2\).
+
+\panel{\textbf{A saving on one row can coexist with a worst-case cost.} Across the 128 original rows the direct parity rule saves a read on 12, ties the reference on 24, spends one more on 40 and spends two more on 52. Thus its largest excess is 2, even though its excess on the row above is \(-1\).}
+
+These counts give each input equal weight. When the cards are independent and fair, how does the average compare with the best possible recovery strategy?
+
+\newpage
+
+\parttitle{Two comparisons on seven fair cards}\label{sec:7.1}
+
+For each number of bits, impose the minimum slack from Section~\ref{sec:4} on both tasks. In the \emph{direct} task the verifier returns the answer. In the \emph{recovery} task it must determine \(d\) and then finish the reference scan. It may probe any card in advance, including suffix cards, and reuse every reply for free. Each task can choose its own best prefix code.
+
+\textbf{1. Hold the parity bit fixed.} Complementing every card preserves all matches, so each of the 64 normalized rows has probability \(1/64\). On the 28 odd rows the two procedures agree. On the 36 even rows the direct verifier can sometimes finish with just card 6.
+\begin{center}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Total reads after restart & Odd & Even & Mean per row\\
+\midrule
+Recover with parity & 96 & 96 & \(192/64=3\)\\
+Answer with parity & 96 & 78 & \(174/64=87/32\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+The reduction is \(18/192=9.375\%\). The direct strategy attains the best one-bit mean. We can still improve on the recovery strategy by changing the bit.
+
+\textbf{2. Optimize the bit for each task.} For each split of the prefixes we minimize the total number of reads. A question costs one read for each row still under consideration. After it, the two branches can be optimized separately. Appendix~\ref{sec:D} gives the recurrence, the counts above and strategies attaining the bounds.
+
+\begin{center}
+\begin{tabular}{@{}ccrrc@{}}
+\toprule
+Bits & Slack & Direct mean & Recovery mean & Extra mean for recovery\\
+\midrule
+0 & 4 & \(308/64=77/16\) & \(332/64=83/16\) & \(3/8\)\\
+1 & 2 & \(174/64=87/32\) & \(188/64=47/16\) & \(7/32\)\\
+2 & 0 & \(108/64=27/16\) & \(108/64=27/16\) & \(0\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The extra cost of recovery falls to \(14/64=7/32\) reads per row at one bit. This difference persists even if both tasks use the same optimally chosen bit.
+
+\panel{\textbf{Change just one prefix.} Move \texttt{01101} from the even class into the odd class. Call the new groups \(L\) and \(R\). Both verifiers spend 106 reads in \(L\). In \(R\), recovery costs 82 and a direct answer costs 68. The totals are exactly 188 and 174, so this one partition attains both minima.}
+
+\textbf{Why two bits erase the difference.} Saving the stop tells us where to look. Even the entire scanned prefix reveals nothing about the independent fair cards still to come. Until we see a match, each fresh suffix card has the same chance of success. No query order improves the mean, and the reference scan attains it.
+
+\newpage
+
+\topic{Conclusion}\label{sec:8}
+
+We began with a choice of what to remember about seven cards. A one-bit bookmark can only group stops together. The parity bit tells us \emph{which question to ask next}. That change cuts the guaranteed extra work from three reads to two.
+
+The four odd prefixes explain why the second read matters. At slack 1 they form the unique four-way conflict that defeats the last two-coloring. At slack 2 they share a message in a code that also minimizes the mean. The pigeonhole principle, equivalence classes and hypergraph coloring describe successive parts of the same argument.
+
+\textbf{What generalizes?} For deterministic verification with \(1\le t<h\) and \(n\ge h+t-1\), either zero or one spare read requires \(t\) messages. When \(t\ge2\), dropping to \(t-1\) messages raises the minimum slack to 2 for a prefix code and to \(t\) for a stop code.
+
+\textbf{What depends on the example?} The \(7/32\) average saving assumes seven independent fair cards, one auxiliary bit and slack 2. It compares two tasks under the same deadlines. We count reads after restart only. A different distribution or a charge for computing the bit could change the comparison.
+
+\textbf{An open question in this model.} For \(1<M<t-1\), what is the exact minimum slack of a prefix code? Section~\ref{sec:6} settles the stop code throughout this range. The hitting-set calculation tells us the price of one special group, but a complete code has to cover every prefix at once.
+
+{\large\sffamily\bfseries Related work and references\par}
+
+Nisan, Rudich and Saks [1] allow help bits about a whole input tuple to select trees. Here the message sees only the prefix. Grossman, Komargodski and Naor [2] compare costs on the same input against a certificate-assisted algorithm. Here the benchmark is the fixed scan in Section~\ref{sec:2}.
+
+The sets in Appendix~\ref{sec:B} are a standard example from the study of the Helly property [3]. The one-message theorem turns their intersection pattern into a read budget. Gkenosis et al. [4] study the expected cost of evaluating symmetric Boolean functions. Their verification problem supplies the function value in advance. Our recovery task instead asks the verifier to determine the old stop as well as the answer.
+
+\begingroup\small
+\begin{description}
+\setlength{\itemsep}{2pt}
+\item[{[1]}] Noam Nisan, Steven Rudich, and Michael Saks. \emph{Products and Help Bits in Decision Trees}. SIAM Journal on Computing, 28(3), 1035--1050, 1998.
+\href{https://doi.org/10.1137/S0097539795282444}{doi:10.1137/S0097539795282444}.
+\item[{[2]}] Tomer Grossman, Ilan Komargodski, and Moni Naor. \emph{Instance Complexity and Unlabeled Certificates in the Decision Tree Model}. ITCS 2020, 56:1--56:38.
+\href{https://doi.org/10.4230/LIPIcs.ITCS.2020.56}{doi:10.4230/LIPIcs.ITCS.2020.56}.
+\item[{[3]}] Mitre C. Dourado, F\'abio Protti, and Jayme L. Szwarcfiter. \emph{Complexity Aspects of the Helly Property: Graphs and Hypergraphs}. Electronic Journal of Combinatorics, DS17, 2009. \href{https://doi.org/10.37236/38}{doi:10.37236/38}.
+\item[{[4]}] Dimitrios Gkenosis, Nathaniel Grammel, Lisa Hellerstein, and Devorah Kletenik. \emph{The Stochastic Boolean Function Evaluation Problem for Symmetric Boolean Functions}. \href{https://arxiv.org/abs/2111.08793v3}{arXiv:2111.08793v3}, 2022.
+\end{description}
+\endgroup
+
+\newpage
+
+\appendix
+\topic{Testing a group of prefixes}\label{sec:A}
+
+The first five cards of a normalized row contain three, four or five ones. The last two are free, giving \(4\bigl(\binom53+\binom54+\binom55\bigr)=64\) rows. For one saved message, let \(V\) be the set of rows still compatible with the message and observed replies, and let \(U\) be the set of unread positions. A read of an already known position can be deleted because its reply is determined. Hence \(q=7-|U|\) is the number of reads on the path. Each row \(x\) has its own deadline \(B_h(x)+s\). Define feasibility to mean that a single decision tree can finish correctly on all rows in \(V\) by their respective deadlines.
+
+Write \(F_s(V,U)\) for this condition. For a query \(i\), let \(V_{i,c}=\{x\in V:x_i=c\}\). When no stopping rule applies, the recursion is
+\[
+F_s(V,U)=\bigvee_{i\in U}\ \bigwedge_{c\in\{0,1\}}
+F_s(V_{i,c},\,U\setminus\{i\}).
+\]
+Here \(\bigvee\) means some first query works, and \(\bigwedge\) means both replies must be handled.
+\begin{enumerate}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}
+\item An empty \(V\) is feasible because no input reaches that branch.
+\item If some \(x\in V\) has already exceeded its deadline, the state is infeasible. If every row is within its deadline and the answers agree, stop with that answer.
+\item If the answers disagree and a row is exactly at its deadline, the state is infeasible. Any additional read would make that row late.
+\item Otherwise try every \(i\in U\). Split \(V\) by the bit at \(i\), remove \(i\) from \(U\), and test both child states. The state is feasible if some choice of \(i\) makes both children feasible.
+\end{enumerate}
+For instance, if two rows disagree after two reads and one has a two-read deadline, the verifier can neither stop nor ask again.
+
+The recursion is complete by induction on \(|U|\). The first three cases decide exactly when an answer can be returned or the deadline forces failure. In the last case any successful decision tree must start with one of the tested positions. Conversely, any position with two feasible children gives a tree by attaching those two continuations.
+
+\textbf{Zero bits.} At slack 3 the root contains all 64 rows. Trying positions 1 through 5 gives two infeasible branches each. Trying position 6 or 7 gives an infeasible 0 branch. Both answers occur in the root, so one cannot stop there. No tree succeeds. The four-read construction yields the minimum.
+
+\textbf{How large is the search?} For one winner there are
+\(P=\sum_{j=0}^{t-1}\binom{t+j-1}{j}=\binom{2t-1}{t-1}\)
+prefixes by the hockey-stick identity. The sum counts \(t\)-subsets of \(2t-1\) positions by their largest member. A bit gives \(2^{P-1}\) splits, including a constant code.
+
+For a fixed group, each card is unread, read as 0, or read as 1. A partial assignment determines \(V,U\), so caching needs at most \(3^n\) states. With \(N=2^{n-1}\) rows per winner, testing \(n\) queries by scanning at most \(N\) rows gives a loose bound of \(O(2^P3^n nN)\) row inspections across all groups at fixed slack. This counts inspections, not elapsed time. Unreachable states, early exits and shared cached answers can reduce the work considerably.
+
+\newpage
+
+\topic{Hitting sets and minimal conflicts}\label{sec:B}
+Consider the family of prefixes from Section~\ref{sec:5.3}. We will prove that a card test for distinguishing two stops is also optimal for answering directly.
+
+\textbf{From pairs to sets.} Write \([t]=\{1,\ldots,t\}\). Fix \(1\le j<t\) and a nonempty family \(\mathcal F\) of \(j\)-element subsets of \([t]\). Start with \(A=1^t\). For each \(Z\in\mathcal F\), turn the positions in \(Z\) to zeros and append \(j\) ones. Call the resulting prefix \(P_Z\). It stops at \(t+j\). A \emph{hitting set} meets every \(Z\), and its smallest possible size is
+\[
+ \tau(\mathcal F)=\min\{|H|: H\subseteq[t],\ H\cap Z\ne\varnothing
+                              \text{ for every } Z\in\mathcal F\}.
+\]
+\panel{\textbf{One-message theorem.} Suppose one message represents exactly \(A\) and the prefixes \(P_Z\) above. Over all their possible completions, the least slack for that message is \(\tau(\mathcal F)\), even if the verifier only has to answer Yes or No.}
+
+\textbf{Upper bound.} Read the cards in a smallest hitting set. All ones imply stop \(t\). Any zero implies stop \(t+j\). The reference scan can now finish within the claimed budget.
+
+\textbf{Lower bound.} Put \(r=h-t\). Choose the Yes row
+\[
+ Y=1^t\,\Vert\,1^{r+j-1}\,\Vert\,0^{n-h-j+1}.
+\]
+It has \(h+j-1\) ones and \(B_h(Y)=r\). For each \(Z\), flip just its \(j\) positions to zero. The resulting row starts with \(P_Z\), since \(r+j-1\ge j\), and has \(h-1\) ones. It shares the message but answers No. Thus the positions queried on \(Y\) among the first \(t\) cards must hit every \(Z\).
+
+The verifier must also observe at least \(r\) ones \emph{after} card \(t\). Otherwise we can set every unread card after \(t\) to zero, preserving prefix \(A\) and all replies while changing the answer. These two sets of reads are disjoint, so \(Q(Y)\ge\tau(\mathcal F)+r\). Subtracting \(B_h(Y)\) proves the claim.\hfill\(\square\)
+
+\textbf{A small example.} For \(t=3,\ j=2\), let \(\mathcal F=\{\{1,2\},\{1,3\},\{2,3\}\}\). With \(h=4\) and \(n=7\), the row \(Y\) is \texttt{1111100}. Its three No partners are \texttt{0011100}, \texttt{0101100} and \texttt{1001100}. Reading two of the first three cards is necessary to exclude all three partners. A further read is needed to exclude \texttt{1110000}. This recovers group 4 of Section~\ref{sec:5.2}.
+
+\textbf{A further consequence.} With \(j=2\), every simple graph with \(t\ge3\) vertices and at least one edge can serve as the family of zero pairs. Its minimum vertex cover size is exactly the slack of the resulting message. The triangle is the smallest graph that needs two vertices in a cover.
+
+\newpage
+
+\parttitle{How large can a minimal conflict be?}\label{sec:B.1}
+
+The triangle explains why four prefixes can fail together when every three work. Could we detect every conflict by testing groups of at most four? Consider a row where the first label to appear four times wins.
+
+\begin{center}
+\begin{tabular}{@{}lcccccl@{}}
+\toprule
+Prefix & Card 1 & Card 2 & Card 3 & Card 4 & Appended & Stop\\
+\midrule
+\(A\) & 1 & 1 & 1 & 1 & none & 4\\
+\(P_{234}\) & \bitcell{mist}{1} & 0 & 0 & 0 & \texttt{111} & 7\\
+\(P_{134}\) & 0 & \bitcell{mist}{1} & 0 & 0 & \texttt{111} & 7\\
+\(P_{124}\) & 0 & 0 & \bitcell{mist}{1} & 0 & \texttt{111} & 7\\
+\(P_{123}\) & 0 & 0 & 0 & \bitcell{mist}{1} & \texttt{111} & 7\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each of the last four rows has one highlighted 1 among the first four cards. For any single card we choose, one of those rows agrees with \(A\). Two different cards always catch a zero in every longer prefix. The one-message theorem therefore gives slack exactly 2.
+
+Now remove \(P_{234}\). Card 1 alone separates \(A\) from all the remaining longer prefixes. Removing any other long prefix frees its highlighted card in the same way. Removing \(A\) leaves only stop 7. Thus every four of the five prefixes can share a message at slack 1.
+
+\panel{\textbf{Minimal conflicts of every size.} Fix \(t\ge2\), \(h>t\) and \(n\ge h+t-1\). At slack 1 the conflict hypergraph contains an edge of each size \(k\) with \(3\le k\le t+1\).}
+
+\textbf{Construction.} Choose \(U=\{1,\ldots,k-1\}\subseteq[t]\). Use the familiar example of sets that each omit a single element [3]. Take
+\[
+ \mathcal F=\{U\setminus\{i\}:i\in U\},\qquad j=k-2.
+\]
+No one position meets every set. Any two distinct elements of \(U\) do, so \(\tau(\mathcal F)=2\). The corresponding group has \(A\) and \(k-1\) longer prefixes. The theorem on the previous page rules out one shared message at slack 1.
+
+Deleting the prefix for \(U\setminus\{i\}\) makes \(i\) a member of every remaining zero set. Deleting \(A\) makes the stop known. Feasibility persists under further deletions, so the conflict is minimal.\hfill\(\square\)
+
+\textbf{Why the two hypergraphs matter.} In the first hypergraph the vertices are card positions. A hitting set tells us how many extra reads this particular group needs. In the conflict hypergraph the vertices are prefixes. An entire minimal failing group becomes one edge, and coloring decides how many messages suffice. As \(t\) grows, no fixed limit on group size can catch all conflicts.
+
+\newpage
+
+\topic{Why merging two stops is expensive}\label{sec:C}
+
+For the stop-code proof, assume \(1\le M<t\), so \(t\ge2\). A stop code must assign one message to every prefix ending at a given stop. Fix the winning label to 1 and fix any deterministic verifier. We will force it to inspect two whole blocks.
+
+\textbf{The general argument.} Let \(u<v\) share a message. Put \(r=h-t\) and \(L=n-v\ge r\). Build a No row with \(h-1\) ones and stop \(v\). The tree may interleave the blocks. Within each block count only first visits and repeat earlier replies on revisits.
+\[
+ \underbrace{t-1\text{ ones in }u\text{ cards}}_{\text{left}}
+ \quad\underbrace{0^{v-u-1}1}_{\text{middle, ending at }v}\quad
+ \underbrace{r-1\text{ ones in }L\text{ cards}}_{\text{right}}
+\]
+\textbf{Right block.} Reply 1 to the first \(r-1\) distinct queries, then 0. Flipping the last queried zero gives a Yes row with the same stop.
+
+\textbf{Left block.} We arrange for the last card \emph{queried} in this block to be a 0 whose flip makes the scan stop at \(u\). Thus card \(u\) must be 1 unless it is itself the last query. Use the following rule.
+\begin{itemize}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}
+\item At card \(u\), reply 1 if any other left card is still unseen, and 0 otherwise.
+\item Among the other \(u-1\) cards, reply 1 to the first \(t-2\) distinct queries. Reply 0 to the rest, except that the last of these \(u-1\) gets 1 if card \(u\) is still unseen.
+\end{itemize}
+\textbf{Try both orders.} Let \(t=3,\ u=4,\ v=5\). If cards \(1,2,3,4\) are queried in that order, the replies are \(1,0,1,0\). If the order is \(4,1,2,3\), the replies are \(1,1,0,0\). In the first case the last query is card 4 itself. In the second, card 4 has already received a 1. Flipping the last reply gives stop 4 in either case.
+
+In general we get \(t-1\) ones and a final 0. Flipping that 0 gives exactly \(t\) ones through card \(u\), including card \(u\) itself. This Yes row has the same message by hypothesis.
+
+If the tree stops early, extend the query order arbitrarily. In each unfinished outer block we can flip the last card in that order without changing any observed reply or the message. Thus the tree needs at least \(u+L\) reads, while the reference takes at most \(L\). The slack is at least \(u\).
+
+\textbf{Finishing the stop-code proof.} For \(M<t\), two of the largest \(M+1\) stops must share a message. The smaller is at least \(2t-1-M\). For equality, give the largest \(M-1\) stops separate messages. In the remaining group scan at most \(2t-1-M\) cards. If the stop has yet to occur, it can only be \(2t-M\). Now resume.
+
+\panel{\textbf{Check at \(t=3\).} With one bit, reserve one message for stop 5 and use the other for 3 or 4. In that group, three ones on cards 1--3 mean stop 3. Any zero means stop 4. This attains slack 3. With no bit, the same formula gives 4, agreeing with Appendix~\ref{sec:A}.}
+
+\newpage
+
+\parttitle{Why one extra read cannot save a message}\label{sec:C.1}
+
+\panel{\textbf{Theorem.} For the parameters of Section~\ref{sec:2}, even a verifier that answers directly needs at least \(t\) messages at slack 1. Saving the stop suffices, so slack 0 and slack 1 require the same \(\lceil\log_2 t\rceil\) bits.}
+
+\textbf{What makes one extra read so restrictive?} Two different stops can share a message if the verifier can tell them apart quickly enough. We will see why one spare read forces a single choice of card that must work for many pairs of prefixes at once.
+
+\textbf{A worked example.} Let \(t=4,\ h=6,\ n=9\). Suppose the prefixes \texttt{001111} and \texttt{01111} share a message. They stop at 6 and 5 respectively. The reference needs two more ones. Look at three possible rows with that message.
+
+\begin{center}
+\begingroup
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lccccccccccc@{}}
+\toprule
+Row & 1 & \textbf{2} & 3 & 4 & 5 & 6 & 7 & \textbf{8} & 9 & Stop & Answer\\
+\midrule
+\(V\) & 0 & \bitcell{papergray}{0} & 1 & 1 & 1 & 1 & 1 & \bitcell{mist!65!accent}{1} & 0 & 6 & Yes\\
+\(N\) & 0 & \bitcell{papergray}{0} & 1 & 1 & 1 & 1 & 1 & \bitcell{mist!65!accent}{0} & 0 & 6 & No\\
+\(Y\) & 0 & \bitcell{papergray}{1} & 1 & 1 & 1 & 1 & 1 & \bitcell{mist!65!accent}{0} & 0 & 5 & Yes\\
+\bottomrule
+\end{tabular}
+\endgroup
+\end{center}
+
+On \(N\), the verifier must read card 8 to rule out \(V\) and card 2 to rule out \(Y\). Which one should it ask for first? The verifier can start elsewhere. For instance, card 7 returns 1 on all three rows. The diagram follows that reply and compares two orders for the next tests.
+
+\begin{center}
+\begin{tikzpicture}[font=\small\sffamily,>=stealth,
+  probe/.style={draw=accent,rounded corners=2pt,minimum width=2.35cm,minimum height=.65cm},
+  probe arrow/.style={->,draw=accent,thick},
+  why/.style={align=left,anchor=west,font=\small}]
+  \node[font=\small\sffamily\bfseries,text=muted] at (0,1.69) {Read 1};
+  \node[font=\small\sffamily\bfseries,text=muted] at (3.4,1.69) {Read 2};
+  \node[font=\small\sffamily\bfseries,text=muted] at (6.8,1.69) {Read 3};
+  \node[probe] (startA) at (0,.9) {Card 7 gives 1};
+  \node[probe,fill=mist] (startB) at (0,-.9) {Card 7 gives 1};
+  \node[probe] (early) at (3.4,.9) {Card 8 gives 0};
+  \node[probe] (late) at (6.8,.9) {Card 2 gives 1};
+  \node[probe,fill=mist] (earlyB) at (3.4,-.9) {Card 2 gives 1};
+  \node[probe,fill=mist] (lateB) at (6.8,-.9) {Card 6 gives 1};
+  \draw[probe arrow] (startA) -- (early);
+  \draw[probe arrow] (startB) -- (earlyB);
+  \draw[probe arrow] (early) -- (late);
+  \draw[probe arrow] (earlyB) -- (lateB);
+  \node[why] at (8.25,.9) {\textbf{Out of reads.}\\Still need card 6.};
+  \node[why] at (8.25,-.9) {\textbf{Yes.} Stop 5 and\\two more ones.};
+\end{tikzpicture}\par
+{\small\color{muted}Two possible strategies on \(Y\). Each row shows a separate run with a budget of three reads.}
+\end{center}
+
+\textbf{Why the upper order fails.} On \(Y\), the reference reads cards 6 and 7, so slack 1 allows three reads. After the upper sequence the verifier has seen only one 1 beyond the stop. Changing card 6 to 0 gives \texttt{011110100}, a No row with the same prefix and all three replies unchanged. The verifier cannot safely answer.
+
+\textbf{Why the lower order works on this row.} Card 2 identifies the earlier prefix among the two under consideration. Cards 6 and 7 supply the two remaining ones. No read is wasted on the zero at card 8.
+
+\panel{\textbf{What the picture suggests.} Card 7 can be read before the two prefixes are told apart. Card 8 cannot. The next page proves that even if the verifier changes its questions after every reply, the first query among the initial \(t\) cards must distinguish the two prefixes.}
+
+\newpage
+
+{\Large\sffamily\bfseries\color{accent}From three rows to every deterministic verifier\par}
+
+\textbf{1. Build \(t\) layers.} Start with \(t\) ones, turn any \(j\) of them into zeros, then append \(j\) ones, where \(0\le j<t\). Each resulting prefix stops at \(t+j\). Call these prefixes layer \(j\). For \(t=3\) the layers are precisely the groups \(A\), \(B_i\) and \(C_{ij}\) in Section~\ref{sec:5.2}. We need only this subset of legal prefixes to prove the bound.
+
+\textbf{2. Find one position that separates the layers.} Fix any correct deterministic tree for a message shared by two prefixes from different layers. Write their stops as \(d<e\), let \(r=h-t\) and put \(z=e+r\le n\). Construct three rows as on the previous page.
+
+\begin{itemize}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}
+\item \(V\) starts with the later prefix, then \(r\) ones and then zeros. It has exactly \(h\) ones.
+\item \(N\) changes card \(z\) of \(V\) to 0. It has \(h-1\) ones.
+\item \(Y\) replaces cards 1 through \(t\) of \(N\) with the start of the earlier prefix.
+\end{itemize}
+
+All cards from \(t+1\) through \(z-1\) are 1. Thus \(Y\) has the earlier prefix and at least \(r\) consecutive ones after it, since \(d+r\le z-1\). All three rows share the message. Both Yes rows have budget \(r+1\).
+
+On \(N\) the tree must read \(z\) to distinguish \(V\), and a card among the first \(t\) where \(N\) and \(Y\) differ to distinguish \(Y\). In the example those cards are 8 and 2. \emph{Which must come first?}
+
+If \(z\) comes first, \(Y\) follows the same path through that zero and up to the first differing card. On \(Y\), the tree also needs to see \(r\) ones after \(d\). Otherwise setting every unread card after \(d\) to 0 preserves the message and all replies but changes the answer to No. The zero at \(z\) and the differing prefix card would bring the cost to at least \(r+2\). Thus the differing card comes first.
+
+Until that card, \(V\) follows \(N\) too. On \(V\) all \(r\) positions from \(e+1\) to \(z\) are mandatory by the flip argument of Section~\ref{sec:3}. The differing card uses the only spare read. Every earlier query must therefore lie in this interval and return 1.
+
+\panel{\textbf{Why the position is fixed.} Start at the root for this message and follow the branch marked 1 until the first query among cards \(1,\ldots,t\). Every pair above reaches that very node on its \(V\) row. A deterministic tree asks one fixed question there. Its position must therefore separate \emph{every} pair of prefixes from different layers sharing the message.}
+
+\textbf{3. Count the layers.} A message can touch at most two layers. If it touches two, all its prefixes in one layer must have a 0 at the fixed position and all its prefixes in the other must have a 1. Give each message two marks. Assign both to its layer if it covers only one, or one to each if it covers two. Ignore unused messages.
+
+Layer 0 needs at least one mark. In every other layer we can place a zero at any chosen position among the first \(t\) cards or leave that position a 1. A single shared message cannot cover both choices. Thus each of these \(t-1\) layers needs at least two marks.
+
+\begin{center}
+\begin{tikzpicture}[font=\small\sffamily]
+  \foreach \j in {0,1,2,3}{
+    \node[text=muted] at (2.35*\j,0) {Layer \j};
+    \ifnum\j=0
+      \fill[accent] (0,-.45) circle (3pt);
+    \else
+      \fill[accent] (2.35*\j-.17,-.45) circle (3pt);
+      \fill[accent] (2.35*\j+.17,-.45) circle (3pt);
+    \fi
+  }
+  \node[anchor=west] at (8.45,-.22) {7 marks need 4 messages.};
+\end{tikzpicture}
+\end{center}
+In general \(M\) messages supply at most \(2M\) marks. Since \(M\) is an integer,
+\[
+ 2M\ge 1+2(t-1)=2t-1,\qquad M\ge t.
+\]
+In particular, for \(t=3\) one bit needs slack 2 for every allowed \(h,n\).\hfill\(\square\)
+
+\newpage
+
+\topic{Counting prefixes and averaging reads}\label{sec:D}
 
 Fix the winning label to 1 and suppose the stop is at \(d=t+j\). The final card of the prefix must be 1. Among the preceding \(t+j-1\) positions, choose the \(j\) positions occupied by zeros. This gives \(A_{t,j}=\binom{t+j-1}{j}\) legal prefixes for \(0\le j<t\). Each prefix extends to \(2^{n-t-j}\) rows. For \(j=0,1,2\) the seven-card counts are respectively \(1\cdot16,\ 3\cdot8,\ 6\cdot4\), totaling 64.
 
-\textbf{Recurrence and generating function.} View a prefix as \(t\) ones with a gap for zeros before each one. There are no zeros after the last one within the prefix. The same arrangement count \(A_{t,j}\) can be defined for all \(j\ge0\). For \(t\ge2\) and \(j\ge1\), split by whether the last gap is empty. If it is empty, remove that gap. If it is nonempty, remove one zero from it. The resulting recurrence and its boundary values are
+\textbf{Recurrence and generating function.} View a prefix as \(t\) ones with a gap for zeros before each one. There are no zeros after the last one within the prefix. The same arrangement count \(A_{t,j}\) can be defined for all \(j\ge0\). For \(t\ge2\) and \(j\ge1\), split by whether the last gap is empty. If it is empty, remove the last 1 and its empty gap. If it is nonempty, remove one zero from it. The resulting recurrence and its boundary values are
 \[
 A_{t,j}=A_{t-1,j}+A_{t,j-1},\qquad A_{1,j}=A_{t,0}=1 .
 \]
@@ -338,44 +894,106 @@ Mean suffix reads at this stop & \(15/8\) & \(7/4\) & \(3/2\) \\
 \end{tabular}
 \end{center}
 
-The weighted mean is \(27/16\) suffix reads. With zero bits, recovery takes 3 reads on 16 rows and 4 on the other 48. With one bit, recovery takes one read for three prefixes in group A (card 2 is 0) and two prefixes in group B (card 3 is 0). Each stops at 5, giving \(5\cdot 2^2=20\) rows. The other 44 take two reads. Adding recovery to the common suffix cost gives
+Weighting these three costs gives \(27/16\) reads, or 108 over all 64 rows. How much do the strategies in Section~\ref{sec:4} spend before they can resume?
+
+\textbf{No bits.} The scan takes three reads on the 16 rows beginning with \texttt{111} and four on the other 48. Its total cost including continuation is \(16\cdot3+48\cdot4+108=348\) reads.
+
+\textbf{One parity bit.} All 64 rows need one test. Only odd rows starting with 1 need a second test. Their prefixes are \texttt{111} (16 rows) and \texttt{10011} (4 rows). The mean is therefore
+\[
+ \frac{64+20+108}{64}=3\quad\text{reads per row}.
+\]
+
+\panel{\textbf{Can the same bit do better?} The strategy above always recovers the stop. Sometimes we can answer before we know it. The next section asks how far this can lower the average while keeping the same two-read slack.}
+
+\newpage
+
+\parttitle{Certifying the optimal mean}\label{sec:D.1}
+
+Keep the bit from Section~\ref{sec:4} and the deadline \(Q(x)\le B_4(x)+2\). The odd class is exactly the four-prefix conflict from Section~\ref{sec:5.3}. At slack 2 it becomes part of an optimal split.
+
+\textbf{Odd parity (28 rows).} As before, recover \(d\) and resume. The 16 rows with stop 3 and the 12 with stop 5 cost \(28+20+16(15/8)+12(3/2)=96\) reads.
+
+\textbf{Even parity (36 rows).} Exactly two of the first three cards are 1. At least one of cards 4 and 5 is 1. The answer is therefore
+\[
+ x_6\ \lor\ (x_4\land x_5)\ \lor\ x_7 .
+\]
+Evaluate left to right, skipping any query whose answer is unnecessary. Card 6 alone accepts half the rows. The remaining 18 need card 4. Of these, 12 need card 5 and 12 need card 7, giving \(36+18+12+12=78\) reads. The only four-read branch has \(x_6=0,x_4=1,x_5=0\), so \(d=4\) and the reference needs three reads. Every shorter branch fits because \(B_4(x)\ge1\).
+
+\textbf{Certifying optimality.} Replace feasibility in Appendix~\ref{sec:A} by \(C_s(V,U)\), the minimum total number of \emph{future} reads over rows in \(V\). A missed deadline costs infinity, unanimous answers cost zero within budget, and disagreement at a deadline costs infinity. Otherwise
+\[
+ C_s(V,U)=|V|+\min_{i\in U}\sum_{c=0}^1 C_s(V_{i,c},U\setminus\{i\}).
+\]
+Every row pays once for the next query. The two branches can then be optimized independently. Induction on \(|U|\) proves the recurrence. For each fixed winner, summing the two message costs for every normalized split gives the counts below (Appendix~\ref{sec:E}).
+\begin{center}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Total reads & 174 & 178 & 200 & 204 & 224 & 228 & Infeasible\\
+\midrule
+Splits & 4 & 3 & 21 & 6 & 12 & 18 & 448\\
+\bottomrule
+\end{tabular}
+\end{center}
+\panel{\textbf{Minimum mean.} Parity achieves \((96+78)/64=87/32\) reads per row. This saves \(18/192=9.375\%\) over recovering the stop with the same bit. Of the four optimal splits, only parity depends on the first three cards alone, up to swapping bit labels.}
+
+\textbf{Why the two-bit mean cannot improve.} Even given the full prefix, the answer is the OR of the \(n-d\) suffix cards. Until a 1 appears, each fresh suffix card is an independent fair bit. A correct tree must continue until a 1 appears or all suffix cards are exhausted. Appendix~\ref{sec:D} therefore gives a lower bound as well as a strategy, with mean \(27/16\).
+
+\textbf{How to read the table.} Of the 512 splits, 448 fail at least one deadline. The four best splits consist of parity and the three choices of moving just one of \texttt{01101}, \texttt{10101} or \texttt{11001} into its odd class. Each winner may make its own choice, giving \(4^2=16\) pairs up to independent relabeling. The lower bound applies separately to each winner.
+
+\newpage
+
+\parttitle{Attaining the recovery lower bound}\label{sec:D.2}
+
+A recovery program may inspect cards before it knows \(d\), then use any of the replies during continuation without paying for them twice. How do we rule out every clever choice of these early probes?
+
+\textbf{A lower bound via joint output.} Ask the tree to return both \(d\) and the answer in any order. Every recovery program can do this, so the joint minimum is a lower bound. In the recurrence for \(C_s\), a leaf now needs agreement on the pair \((d,\text{answer})\). Appendix~\ref{sec:E} obtains minima of 332 and 188 reads over the 64 normalized rows at zero and one bit. We next attain both bounds with actual recovery programs.
+
+\textbf{No bit.} Read from the left until the third 1 or the second 0. The third 1 gives \(d\) immediately. Two zeros force \(d=5\), since the first five cards contain at least three ones. Recovery takes 2, 3 or 4 reads on 4, 24 or 36 rows respectively. Adding the reference total gives \(2\cdot4+3\cdot24+4\cdot36+108=332\). With two bits simply save \(d\).
+
+\textbf{One bit, identical messages for both tasks.} The best recovery code can improve on the mean of 3. Move \texttt{01101} into the odd group. Call this enlarged group \(L\), and its complement \(R\). Each contains 32 rows.
 
 \begin{center}
-\begin{tabular}{@{}lccc@{}}
+\begin{tabular}{@{}llrr@{}}
 \toprule
-Auxiliary bits & 0 & 1 & 2\\
+Group & Prefixes & Direct total & Recovery total\\
 \midrule
-Mean reads after restart & \(87/16\) & \(27/8\) & \(27/16\)\\
-Ratio to the reference mean & \(29/9\approx 3.22\) & \(2\) & \(1\)\\
+\(L\) & \texttt{111, 00111, 01011, 10011, 01101} & 106 & 106\\
+\(R\) & \texttt{0111, 1011, 1101, 10101, 11001} & 68 & 82\\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\panel{\textbf{Conclusion.} The first bit halves the worst extra cost from four reads to two. The one-bit strategy still takes twice as many reads on average as the reference. Two bits match the reference on every row. The worst-case bounds are optimal. Whether these strategies minimize the mean under the same deadlines is a separate question.}
+First account for the reference reads. In \(L\), 16 rows stop at 3 and 16 at 5. Appendix~\ref{sec:D} gives \(16(15/8)+16(3/2)=54\) reads. The remaining \(108-54=54\) belong to \(R\).
+
+In \(L\), test card 1 and, only if it is 1, card 2. Two ones mean \(d=3\), otherwise \(d=5\). Only \texttt{111} and \texttt{10011} need card 2. Both tasks spend \(32+20+54=106\) reads in total.
+
+In \(R\), recover by reading card 5. A zero gives \(d=4\). On a 1, read card 4. Its value is 1 for \(d=4\) and 0 for \(d=5\). This takes at most two reads. Card 5 is already cached on all 24 rows stopping at 4, giving \(32+20+54-24=82\) reads including continuation.
+
+For a direct answer in \(R\), evaluate \(x_6\lor(x_5\land x_4)\lor x_7\) from left to right. The first three cards contain two ones. The pairs \(x_4x_5=\texttt{10},\texttt{11},\texttt{01}\) occur on 12, 12 and 8 rows. Half of each have \(x_6=0\). Testing card 5 before card 4 saves two reads on these rows, since ten have \(x_5=1\) and twelve have \(x_4=1\). The total is \(32+16+10+10=68\). Four reads occur only for \(\texttt{01}\) with \(x_6=0\), where \(d=5\) and \(B_4=2\).
+
+\panel{\textbf{Where the saving occurs.} On \(R\), a 1 at card 6 is enough for the direct rule. Recovery still has to distinguish stops 4 and 5. With the same messages the two tasks differ by \(82-68=14\) reads across the 64 rows.}
 
 \newpage
-\appendix
-\topic{Executable proof of the finite lower bounds}
 
-Combine the two listings in one file and run it with Python 3.10+ and assertions enabled. The full script also checks the constructions, means and seven-prefix proof.\\ \href{https://github.com/AblazeGHR/discrete-math-project}{\texttt{github.com/AblazeGHR/discrete-math-project}}.
+\topic{Reproducing the finite results}\label{sec:E}
 
-\textbf{A.1\quad Generate the rows and test one message.}
+Combine listings E.1--E.3 in order in one file and run it with Python 3.10+ and assertions enabled. They use only the standard library. The listings reproduce the finite optima without any external files. The accompanying \texttt{verify\_frontier.py} also tests the general constructions.
+
+\textbf{E.1\quad Generate the rows and test one message.}
 Python indices start at 0. When the third 1 is at card \(d\), the suffix starts at index \(d\). Each slack value has its own cache.
 
 \begingroup\fontsize{9.5}{10.7}\selectfont
 \begin{verbatim}
 from collections import Counter
 from functools import cache
+from math import inf
 from itertools import product
 from typing import NamedTuple
-
 
 class Case(NamedTuple):
     bits: tuple[int, ...]
     prefix: tuple[int, ...]
     baseline: int
     accepted: bool
-
 
 def cases():
     for bits in product((0, 1), repeat=7):
@@ -386,96 +1004,124 @@ def cases():
         baseline = suffix.index(1) + 1 if 1 in suffix else len(suffix)
         yield Case(bits, bits[:cursor], baseline, sum(bits) >= 4)
 
-def feasibility_test(slack):
+def cost_test(slack, task="direct"):
     @cache
-    def feasible(compatible, unread):
-        if not compatible:
-            return True
+    def cost(rows, unread):
+        if not rows:
+            return 0
         spent = 7 - len(unread)
-        deadline = min(case.baseline + slack for case in compatible)
-        if spent > deadline:
-            return False
-        if len({case.accepted for case in compatible}) == 1:
-            return True
-        if spent == deadline:
-            return False
-
-        for address in unread:
-            remaining = tuple(i for i in unread if i != address)
-            branches = tuple(
-                tuple(case for case in compatible if case.bits[address] == bit)
-                for bit in (0, 1)
-            )
-            if all(feasible(branch, remaining) for branch in branches):
-                return True
-        return False
-
-    return feasible
+        limit = min(r.baseline for r in rows) + slack
+        if spent > limit:
+            return inf
+        stops = {len(r.prefix) for r in rows}
+        if task == "recover" and len(stops) == 1:
+            return resume(rows, unread, next(iter(stops)), slack)
+        if (task == "direct" or len(stops) == 1) and all(
+                r.accepted == rows[0].accepted for r in rows):
+            return 0
+        if spent == limit:
+            return inf
+        best = inf
+        for i in unread:
+            left = tuple(j for j in unread if j != i)
+            parts = [tuple(r for r in rows if r.bits[i] == b)
+                     for b in (0, 1)]
+            if all(parts):
+                best = min(best, sum(cost(v, left) for v in parts))
+        return len(rows) + best
+    return cost
 \end{verbatim}
 \endgroup
 
-Here \texttt{all} checks both replies to a given query. The loop implements the existential choice of an address. Caching only reuses answers to states already solved.
-
 \newpage
-{\Large\sffamily\bfseries\color{accent}A.2\quad Test every prefix partition\par}
+{\Large\sffamily\bfseries\color{accent}\hypertarget{list2}{E.2\quad Test every prefix partition}\par}
 
 Bit \(i\) selects prefix \(i\). The complement is \texttt{full \string^ mask}. Fixing bit 0 counts each split once. A group is a minimal edge if it fails but every single deletion succeeds.
 
 \begingroup\fontsize{9.5}{10.7}\selectfont
 \begin{verbatim}
+def resume(rows, unread, d, slack):
+    spent = 7 - len(unread)
+    extra = [sum(d <= i < d+r.baseline for i in unread)
+             for r in rows]
+    if any(spent+k > r.baseline+slack for r, k in zip(rows, extra)):
+        return inf
+    return sum(extra)
+
 def main():
     rows = tuple(cases())
-    prefixes = sorted({case.prefix for case in rows})
-    assert len(rows) == 64 and len(prefixes) == 10
-    unread = tuple(range(7))
-
-    assert not feasibility_test(3)(rows, unread)
-    prefix_index = {prefix: i for i, prefix in enumerate(prefixes)}
-    at_one = feasibility_test(1)
-    full = (1 << len(prefixes)) - 1
-    feasible_groups = set()
-    for mask in range(full + 1):
-        compatible = tuple(
-            case for case in rows if mask & (1 << prefix_index[case.prefix])
-        )
-        if at_one(compatible, unread):
-            feasible_groups.add(mask)
-    size_counts = Counter(mask.bit_count() for mask in feasible_groups)
-    assert [size_counts[k] for k in range(11)] == [1, 10, 45, 72, 51, 15, 2, 0, 0, 0, 0]
-    valid_splits = sum(
-        mask in feasible_groups and (full ^ mask) in feasible_groups
-        for mask in range(0, full + 1, 2)
-    )
-    assert valid_splits == 0
-    edges = [m for m in range(full + 1) if m not in feasible_groups
-             and all((m ^ (1 << i)) in feasible_groups
-                     for i in range(10) if m & (1 << i))]
+    P = sorted({r.prefix for r in rows})
+    U = tuple(range(7))
+    assert len(rows) == 64 and len(P) == 10
+    assert cost_test(3)(rows, U) == inf and cost_test(4)(rows, U) == 308
+    full = 1023
+    groups = [tuple(r for r in rows if m & (1 << P.index(r.prefix)))
+              for m in range(full + 1)]
+    splits = range(1, full + 1, 2)
+    def totals(s, task="direct"):
+        cost = cost_test(s, task)
+        return [cost(g, U) for g in groups]
+    a = totals(1)
+    good = {m for m, v in enumerate(a) if v < inf}
+    assert not any(m in good and (full ^ m) in good for m in splits)
+    edges = [m for m in range(1024) if m not in good and
+             all(m ^ (1 << i) in good for i in range(10) if m & (1 << i))]
+    odd = sum(1 << i for i, p in enumerate(P) if sum(p[:3]) % 2)
     triples = [e for e in edges if e.bit_count() == 3]
-    four = sum(1 << prefix_index[tuple(map(int, p))]
-               for p in ("111", "00111", "01011", "10011"))
-    assert len(edges) == 49 and len(triples) == 48 and four in edges
-    splits = [m for m in range(full + 1) if m & 1
-              and all(0 < (m & e) < e for e in triples)]
-    assert splits == [four]
-    print(len(feasible_groups), valid_splits)
-
-main()
+    assert len(edges) == 49 and len(triples) == 48 and odd in edges
+    assert [m for m in splits if all(0 < (m & e) < e for e in triples)] == [odd]
+    b = totals(2)
+    values = {m: b[m] + b[full ^ m] for m in splits}
+    assert Counter(values.values()) == {
+        174: 4, 178: 3, 200: 21, 204: 6, 224: 12, 228: 18, inf: 448}
+    def early(m):
+        return all(p[:3] != q[:3] or (m >> i & 1) == (m >> j & 1)
+                   for i, p in enumerate(P) for j, q in enumerate(P))
+    assert [m for m in splits if values[m] == 174 and early(m)] == [odd]
+    extra = [i for i, p in enumerate(P) if len(p) == 5 and not p[3]]
+    opt = {m for m in splits if values[m] == 174}
+    assert opt == {odd} | {odd | (1 << i) for i in extra}
+    print(len(good), min(values.values()), b[odd], b[full ^ odd])
+    return rows, U, P, totals, splits, full, opt, odd
 \end{verbatim}
 \endgroup
 
-The output \texttt{196 0} counts feasible groups and feasible splits. The last assertion checks the unique split that survives the triples, as described in Section 6.
+The output \texttt{196 174 96 78} lists the feasible group count at slack 1, the optimal total at slack 2 and its odd and even contributions. The first sorted prefix is \texttt{00111}, so fixing bit 0 to 1 includes the odd class.
+
+\newpage
+{\Large\sffamily\bfseries\color{accent}E.3\quad Compare the two tasks\par}
+
+The joint test requires the answer and the stop at each leaf. The recovery test starts the reference scan as soon as the stop is known. Its remaining cost counts only unread positions in that row's reference interval. With zero-based indexing this interval starts at \(d\) and ends just before \(d+B_4(x)\). Earlier probes are already charged.
+
+\begingroup\fontsize{9.5}{10.7}\selectfont
+\begin{verbatim}
+rows, U, P, totals, splits, full, opt, odd = main()
+assert sum(r.baseline for r in rows) == 108
+fixed = odd | (1 << P.index((0, 1, 1, 0, 1)))
+assert fixed in opt
+direct = totals(2)
+assert (direct[fixed], direct[full ^ fixed]) == (106, 68)
+for task in ("joint", "recover"):
+    no_bit = cost_test(4, task)(rows, U)
+    costs = totals(2, task)
+    sums = {m: costs[m] + costs[full ^ m] for m in splits}
+    best = {m for m in splits if sums[m] == min(sums.values())}
+    assert (no_bit, min(sums.values())) == (332, 188)
+    assert len(best) == 6 and best & opt == opt - {odd}
+    if task == "recover":
+        assert sums[odd] == 192
+    assert (costs[fixed], costs[full ^ fixed]) == (106, 82)
+    print(task, no_bit, min(sums.values()), len(best), len(best & opt))
+\end{verbatim}
+\endgroup
+
+Both additional lines end in \texttt{332 188 6 3}. Of the six best recovery splits, three are also optimal for answering directly. The pure parity split is optimal only for the direct task. The example in Section~\ref{sec:7.1} uses one of the three shared optima.
+
+\textbf{Why it suffices to switch immediately.} Once \(d\) is certain, any additional probe before switching either pays for a card the reference would read anyway or adds a read. Probing a card with a known reply can likewise be deferred until the reference needs it. Thus E.1 can skip queries that fail to split the possible rows.
+
+\textbf{What these tests establish.} The first run checks the least slack and the direct totals for seven cards. The last two runs optimize the relaxed joint task and the recovery task separately. Their equality is a result of these tests for this example. The general lower bounds in Appendix~\ref{sec:C} do not rely on a finite search.
 
 \medskip
-{\large\sffamily\bfseries Related work and references\par}
+\panel{\textbf{Using the optional demonstration.} Open \texttt{demo.html} locally. Start with \texttt{1101010} and compare the two parity rules. Then change cards 4 and 5 to obtain \texttt{1100110}. The stop moves, but card 6 still proves the answer. The all-rows test compares the implemented strategies against a fresh scan on each of the 128 inputs.}
 
-Nisan, Rudich and Saks [1] allow help bits about a whole input tuple to select trees. Here the message sees only the prefix. Grossman, Komargodski and Naor [2] compare costs on the same input against a certificate-assisted algorithm. Here the benchmark is the fixed scan in Section 2.
-
-\small
-\begin{description}
-\setlength{\itemsep}{2pt}
-\item[{[1]}] Noam Nisan, Steven Rudich, and Michael Saks. \emph{Products and Help Bits in Decision Trees}. SIAM Journal on Computing, 28(3), 1035--1050, 1999.
-\href{https://doi.org/10.1137/S0097539795282444}{doi:10.1137/S0097539795282444}.
-\item[{[2]}] Tomer Grossman, Ilan Komargodski, and Moni Naor. \emph{Instance Complexity and Unlabeled Certificates in the Decision Tree Model}. ITCS 2020, 56:1--56:38.
-\href{https://doi.org/10.4230/LIPIcs.ITCS.2020.56}{doi:10.4230/LIPIcs.ITCS.2020.56}.
-\end{description}
 \end{document}
